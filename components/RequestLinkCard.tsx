@@ -78,7 +78,7 @@ export function RequestLinkCard({ slug, business, baseUrl, uiLang }: Props) {
           {copied === "link" ? T("Copied ✓") : T("Copy link")}
         </button>
         <a className="btn alt small" href={link} target="_blank" rel="noopener noreferrer">
-          {T("Open")}
+          {T("Open link")}
         </a>
       </div>
 

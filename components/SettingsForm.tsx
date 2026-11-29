@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { saveSettings, type SettingsState } from "@/app/(app)/settings/actions";
 import { logoUrl } from "@/lib/invoice";
 import { bpsToPercentString, centsToDollarString } from "@/lib/money";
@@ -10,7 +10,10 @@ import { translator, type UiLang } from "@/lib/ui";
 
 export function SettingsForm({ profile, lang }: { profile: Profile; lang: UiLang }) {
   const T = translator(lang);
+  const [fileName, setFileName] = useState("");
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, {});
+  // The form clears its file input after saving; clear the name shown next to our button too.
+  useEffect(() => setFileName(""), [state]);
   const logo = logoUrl(profile.logo_path);
 
   return (
@@ -49,7 +52,21 @@ export function SettingsForm({ profile, lang }: { profile: Profile; lang: UiLang
           // eslint-disable-next-line @next/next/no-img-element
           <img src={logo} alt={T("Current logo")} style={{ maxHeight: 56, maxWidth: 160, display: "block", marginBottom: 8 }} />
         )}
-        <input id="logo" name="logo" type="file" accept="image/png,image/jpeg" />
+        {/* The browser's own file button can't be translated, so it's hidden behind ours. */}
+        <div className="fileRow">
+          <input
+            id="logo"
+            name="logo"
+            type="file"
+            accept="image/png,image/jpeg"
+            className="fileHidden"
+            onChange={(e) => setFileName(e.target.files?.[0]?.name ?? "")}
+          />
+          <label htmlFor="logo" className="btn alt small fileBtn">
+            {T("Choose file")}
+          </label>
+          <span className="muted small">{fileName || T("No file chosen")}</span>
+        </div>
         {logo && (
           <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
             <input type="checkbox" name="remove_logo" style={{ width: "auto" }} /> {T("Remove logo")}
