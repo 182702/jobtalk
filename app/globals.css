@@ -324,3 +324,17 @@ input::placeholder, textarea::placeholder { color: rgba(156, 173, 214, 0.55); fo
 @media (max-width: 360px) { .topbar .in { gap: 10px; } .topbar nav { gap: 10px; } .topbar nav a { font-size: 14px; } }
 .stats.three { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 520px) { .stats.three { gap: 6px; } .stats.three .stat { padding: 10px; } .stats.three .stat b { font-size: 17px; } .stats.three .stat .small { font-size: 12px; } }
+
+/* Public job request page */
+.reqPage { max-width: 520px; margin: 0 auto; padding: 24px 16px 40px; }
+.reqTop { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+.reqTitle { font-size: 26px; margin: 4px 0 6px; line-height: 1.15; }
+.reqHp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.reqDone { text-align: center; padding: 28px 18px; }
+.reqDone h1 { margin: 8px 0 6px; }
+.reqCheck { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 700; color: #86efac; background: rgba(22, 163, 74, 0.14); border: 1px solid rgba(22, 163, 74, 0.4); }
+.reqPowered { text-align: center; font-size: 13px; margin-top: 18px; }
+.reqPowered a { color: var(--mute); text-decoration: none; }
+.reqLink { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.reqLink code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: rgba(5, 14, 38, 0.5); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font-size: 14px; }
+.reqBusy { white-space: pre-wrap; background: rgba(5, 14, 38, 0.5); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 6px 0 8px; }

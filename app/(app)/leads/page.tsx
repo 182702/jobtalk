@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { RequestLinkCard } from "@/components/RequestLinkCard";
 import { requireProfile } from "@/lib/auth";
+import { appUrl } from "@/lib/env";
 import { formatDate } from "@/lib/invoice";
 import { dueLeads, followUpState, isOpen, LEAD_STAGES, pipelineCents, STAGE_LABEL, wonThisMonthCents, ymd, type Lead, type LeadStage } from "@/lib/leads";
 import { formatCents } from "@/lib/money";
@@ -11,7 +13,7 @@ export const metadata = { title: "Leads" };
 type Show = "open" | LeadStage | "all";
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  const { supabase } = await requireProfile();
+  const { supabase, profile } = await requireProfile();
   const lang = await getUiLang();
   const T = translator(lang);
   const locale = lang === "es" ? "es-US" : "en-US";
@@ -117,6 +119,13 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             {list.length === 0 && <p className="muted">{T("Nothing here.")}</p>}
           </div>
         </>
+      )}
+
+      {/* Hidden until the 0013 migration adds request_slug. */}
+      {profile.request_slug !== undefined && (
+        <div style={{ marginTop: 18 }}>
+          <RequestLinkCard slug={profile.request_slug} business={profile.business_name} baseUrl={appUrl()} uiLang={lang} />
+        </div>
       )}
     </main>
   );

@@ -10,6 +10,7 @@ export type Profile = {
   reminders_enabled?: boolean; // absent before the 0007 migration
   stripe_account_id?: string | null; // these two are absent before the 0008 migration
   card_payments_enabled?: boolean;
+  request_slug?: string | null; // absent before the 0013 migration
 };
 
 export type LineItem = {

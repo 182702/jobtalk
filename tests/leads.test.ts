@@ -63,3 +63,26 @@ describe("message writer", () => {
     expect(phoneHref("(479) 555-0101")).toBe("4795550101");
   });
 });
+
+import { busyText, safeFirstName, slugify, SLUG_RE } from "@/lib/job-request";
+
+describe("job request link", () => {
+  it("makes a clean address from the business name", () => {
+    expect(slugify("Lanzo Plumbing, LLC")).toBe("lanzo-plumbing-llc");
+    expect(slugify("Pérez & Hijos Electric")).toBe("perez-and-hijos-electric");
+    expect(slugify("!!")).toBe("");
+    const long = slugify("A Very Long Business Name For Plumbing And Heating Services");
+    expect(long.length).toBeLessThanOrEqual(34);
+    expect(SLUG_RE.test(long)).toBe(true);
+    expect(SLUG_RE.test(`${long}-12`)).toBe(true);
+  });
+  it("only uses a plain first name in emails", () => {
+    expect(safeFirstName("María López")).toBe("María");
+    expect(safeFirstName("http://evil.example click")).toBe("");
+    expect(safeFirstName("")).toBe("");
+  });
+  it("writes the busy text with the link", () => {
+    expect(busyText("Lanzo Plumbing", "https://x.com/r/lanzo", "en")).toContain("send your job details here: https://x.com/r/lanzo");
+    expect(busyText("Lanzo Plumbing", "L", "es").startsWith("Hola, le escribe Lanzo Plumbing.")).toBe(true);
+  });
+});

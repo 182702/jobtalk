@@ -1,0 +1,7 @@
+-- Job request link: each contractor can turn on a public page (voicebillpro.com/r/<slug>) where customers send a request. Requests become leads.
+alter table public.profiles add column if not exists request_slug text unique check (request_slug ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$');
+create table if not exists public.job_request_hits (id bigint generated always as identity primary key, ip_hash text not null, owner_id uuid not null, created_at timestamptz not null default now());
+create index if not exists job_request_hits_time_idx on public.job_request_hits (created_at desc);
+alter table public.job_request_hits enable row level security;
+create or replace function public.check_request_limit(p_ip text, p_owner uuid, p_per_ip_day integer, p_per_owner_day integer) returns boolean language plpgsql security definer set search_path = public as $$ declare v_ip integer; v_owner integer; begin perform pg_advisory_xact_lock(hashtext('job_request_hits')); select count(*) filter (where ip_hash = p_ip), count(*) filter (where owner_id = p_owner) into v_ip, v_owner from job_request_hits where created_at > now() - interval '1 day'; if v_ip >= p_per_ip_day or v_owner >= p_per_owner_day then return false; end if; insert into job_request_hits (ip_hash, owner_id) values (p_ip, p_owner); delete from job_request_hits where created_at < now() - interval '2 days'; return true; end; $$;
+revoke execute on function public.check_request_limit(text, uuid, integer, integer) from public, anon, authenticated;

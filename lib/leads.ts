@@ -13,7 +13,7 @@ export const STAGE_LABEL: Record<LeadStage, string> = {
   lost: "Lost",
 };
 
-export const LEAD_SOURCES = ["Facebook", "Google", "Referral", "Nextdoor", "Website", "Repeat customer", "Phone call", "Other"] as const;
+export const LEAD_SOURCES = ["Request link", "Facebook", "Google", "Referral", "Nextdoor", "Website", "Repeat customer", "Phone call", "Other"] as const;
 
 export type Lead = {
   id: string;
