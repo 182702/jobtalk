@@ -91,7 +91,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                     </span>
                   </span>
                   <span className="custMoney">
-                    {c.owedCents > 0 ? (
+                    {c.jobs === 0 ? (
+                      <span className="muted">{T("Estimate only")}</span>
+                    ) : c.owedCents > 0 ? (
                       <span className="owedTxt">
                         {formatCents(c.owedCents)}
                         <small> {T("owed")}</small>

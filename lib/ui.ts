@@ -101,6 +101,7 @@ export const ES: Record<string, string> = {
   "Free for 5 job notes a month. No card needed.": "Gratis para 5 notas de trabajo al mes. No necesita tarjeta.",
   "Free plan": "Plan Gratis",
   "Go unlimited": "Pasar a ilimitado",
+  "Estimate only": "Solo presupuesto",
   "No customers yet": "Todavía no tiene clientes",
   "Every customer you invoice shows up here, with what they've paid and what they still owe. Add one by making your first invoice.": "Cada cliente al que le factura aparece aquí, con lo que ha pagado y lo que todavía debe. Agregue uno haciendo su primera factura.",
   "Search by name or email": "Buscar por nombre o correo",
