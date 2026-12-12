@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { SavedPrices } from "@/components/SavedPrices";
 import { PasswordForm, SettingsForm } from "@/components/SettingsForm";
+import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { cookies } from "next/headers";
 import { requireProfile } from "@/lib/auth";
 import { loadPriceList } from "@/lib/price-list";
 import { LangSwitch } from "@/components/LangSwitch";
@@ -45,6 +47,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <p className="muted small" style={{ marginTop: 0 }}>{T("Menus and buttons. Each invoice has its own language for your customer.")}</p>
         <LangSwitch lang={lang} className="big" />
       </div>
+      <ThemeSwitch theme={(await cookies()).get("vb_theme")?.value === "light" ? "light" : "dark"} lang={lang} />
       <SettingsForm profile={profile} lang={lang} />
       {profile.card_payments_enabled !== undefined && (
         <CardPayments status={await cardStatus(profile)} feeBps={platformFeeBps()} lang={lang} notice={stripeParam === "error" ? "error" : undefined} reason={stripeParam === "error" ? reason?.slice(0, 300) : undefined} />

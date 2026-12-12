@@ -48,7 +48,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <p>{T("Every customer you invoice shows up here, with what they've paid and what they still owe. Add one by making your first invoice.")}</p>
           <Link className="btn" href="/new">
             <Icon name="mic" size={18} />
-            {T("Speak the job")}
+            {T("Create voice invoice")}
           </Link>
         </div>
       ) : (

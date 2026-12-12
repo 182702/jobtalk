@@ -6,8 +6,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { translator, type UiLang } from "@/lib/ui";
 
 const TABS: { href: string; label: string; icon: IconName; match: string[] }[] = [
-  { href: "/invoices", label: "Home", icon: "home", match: ["/invoices"] },
-  { href: "/leads", label: "Leads", icon: "leads", match: ["/leads"] },
+  { href: "/invoices", label: "Invoices", icon: "invoice", match: ["/invoices", "/leads"] },
   { href: "/customers", label: "Customers", icon: "customers", match: ["/customers"] },
   { href: "/settings", label: "Settings", icon: "settings", match: ["/settings", "/billing"] },
 ];
@@ -26,15 +25,14 @@ export function AppNav({ lang }: { lang: UiLang }) {
   return (
     <nav className="tabbar" aria-label={T("Main menu")}>
       {tab(TABS[0])}
-      {tab(TABS[1])}
       <Link href="/new" className={`tabMic${path === "/new" ? " on" : ""}`} aria-label={T("New invoice")}>
         <span className="tabMicBtn">
           <Icon name="mic" size={26} strokeWidth={2.2} />
         </span>
         <span>{T("New")}</span>
       </Link>
+      {tab(TABS[1])}
       {tab(TABS[2])}
-      {tab(TABS[3])}
     </nav>
   );
 }

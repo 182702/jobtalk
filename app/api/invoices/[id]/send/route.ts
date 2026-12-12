@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
-import { escapeHtml, resend } from "@/lib/email";
+import { emailsDisabled, escapeHtml, resend } from "@/lib/email";
 import { appUrl, requireEnv } from "@/lib/env";
 import { businessName, docWords, invoiceLabel, invoiceText, isEstimate, missingPriceCount } from "@/lib/invoice";
 import { t } from "@/lib/i18n";
@@ -54,6 +54,11 @@ ${profile.payment_instructions && !est ? `<p><b>${L.howToPay}</b><br>${escapeHtm
 <p>${L.emailThanks}<br>${escapeHtml(biz)}</p>
 <p style="color:#6b6a64;font-size:12px">${L.madeWith}</p></div>`;
 
+  // Preview safety switch: nothing is sent, and the app says so.
+  if (emailsDisabled()) {
+    await supabase.from("invoices").update({ sent_at: new Date().toISOString() }).eq("id", id);
+    return NextResponse.json({ ok: true, simulated: true });
+  }
   let sendError: unknown;
   try {
     const { error } = await resend().emails.send({

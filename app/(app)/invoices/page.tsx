@@ -71,11 +71,20 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           <Icon name="mic" size={30} strokeWidth={2.2} />
         </span>
         <span>
-          <b>{T("Speak the job")}</b>
+          <b>{T("Create voice invoice")}</b>
           <span>{T("Say what you did. Get the invoice.")}</span>
         </span>
         <span className="vcGo">
           <Icon name="arrow" size={24} strokeWidth={2.4} />
+        </span>
+      </Link>
+      <Link className="item" href="/leads" style={{ marginBottom: 14 }}>
+        <span>
+          {T("Leads")}
+          <small>{T("Follow-ups due")}</small>
+        </span>
+        <span className="muted" aria-hidden="true">
+          <Icon name="arrow" size={20} />
         </span>
       </Link>
       {!profile.business_name && (

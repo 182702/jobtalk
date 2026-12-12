@@ -98,12 +98,15 @@ export function LeadDetail({ lead, business, uiLang }: Props) {
 
       <div className="card">
         <b>{T("Stage")}</b>
-        <div className="stageRow" role="group" aria-label={T("Stage")}>
-          {LEAD_STAGES.map((s) => (
-            <button key={s} type="button" className={s === lead.stage ? "on" : "alt"} disabled={busy} aria-pressed={s === lead.stage} onClick={() => s !== lead.stage && patch({ stage: s })}>
-              {T(STAGE_LABEL[s])}
-            </button>
-          ))}
+        <div className="field" style={{ margin: "8px 0 0" }}>
+          <label htmlFor="leadStage">{T("Stage")}</label>
+          <select id="leadStage" value={lead.stage} disabled={busy} onChange={(e) => e.target.value !== lead.stage && patch({ stage: e.target.value })}>
+            {LEAD_STAGES.map((s) => (
+              <option key={s} value={s}>
+                {T(STAGE_LABEL[s])}
+              </option>
+            ))}
+          </select>
         </div>
         {lead.stage !== "lost" && (
           <p className="small" style={{ margin: "10px 0 0" }}>

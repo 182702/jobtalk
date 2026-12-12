@@ -3,6 +3,7 @@ import { AppNav } from "@/components/AppNav";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { Icon } from "@/components/Icon";
 import { LangSwitch } from "@/components/LangSwitch";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { translator } from "@/lib/ui";
 import { getUiLang } from "@/lib/ui-server";
@@ -15,9 +16,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   } = await supabase.auth.getUser();
   const lang = await getUiLang();
   const T = translator(lang);
+  const theme = (await cookies()).get("vb_theme")?.value === "light" ? "light" : "dark";
 
   return (
-    <div lang={lang} className={user ? "appShell authed" : "appShell"}>
+    <div lang={lang} data-theme={theme} className={user ? "appShell authed" : "appShell"}>
       <header className="topbar">
         <div className={user ? "in authed" : "in"}>
           <Link className="logo" href={user ? "/invoices" : "/"}>
