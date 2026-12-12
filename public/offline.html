@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06102a">
+<meta name="robots" content="noindex">
+<title>VoiceBill Pro</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px; color: #eaf0ff; background: #06102a;
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 420px; text-align: center; }
+  img { width: 56px; height: 56px; border-radius: 14px; }
+  h1 { font-size: 24px; margin: 16px 0 8px; letter-spacing: -0.5px; }
+  p { margin: 0 0 20px; color: #9cadd6; }
+  button {
+    font: inherit; font-weight: 700; color: #1a0b02; border: 0; border-radius: 12px; padding: 12px 22px; cursor: pointer;
+    background: linear-gradient(180deg, #ffb347 0%, #ff7a2f 55%, #f05f12 100%);
+  }
+  .lang { display: none; }
+  .lang.on { display: block; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/brand/icon.png" alt="" width="56" height="56">
+  <div class="lang on" data-lang="en">
+    <h1>You're offline</h1>
+    <p>VoiceBill Pro can't reach the internet right now. Reconnect and try again.</p>
+    <button type="button" data-retry>Try again</button>
+  </div>
+  <div class="lang" data-lang="es">
+    <h1>Sin conexión</h1>
+    <p>VoiceBill Pro no puede conectarse a internet ahora. Vuelva a conectarse e intente de nuevo.</p>
+    <button type="button" data-retry>Intentar de nuevo</button>
+  </div>
+</main>
+<script>
+  (function () {
+    // Same choice as the app's language switch (cookie), else the phone's language.
+    var m = document.cookie.match(/(?:^|; )vb_lang=(en|es)/);
+    var lang = m ? m[1] : /^es/i.test(navigator.language || "") ? "es" : "en";
+    document.documentElement.lang = lang;
+    var blocks = document.querySelectorAll(".lang");
+    for (var i = 0; i < blocks.length; i++) blocks[i].classList.toggle("on", blocks[i].getAttribute("data-lang") === lang);
+    var buttons = document.querySelectorAll("[data-retry]");
+    for (var j = 0; j < buttons.length; j++) buttons[j].addEventListener("click", function () { location.reload(); });
+    // Reload by itself as soon as the connection comes back.
+    window.addEventListener("online", function () { location.reload(); });
+  })();
+</script>
+</body>
+</html>

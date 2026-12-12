@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { LangSwitch } from "@/components/LangSwitch";
+import { ConnectionBadge, OfflineSupport } from "@/components/OfflineSupport";
 import { createClient } from "@/lib/supabase/server";
 import { translator } from "@/lib/ui";
 import { getUiLang } from "@/lib/ui-server";
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               VoiceBill <span>Pro</span>
             </span>
           </Link>
+          {user && <ConnectionBadge lang={lang} />}
           <nav>
             {user ? (
               <>
@@ -53,6 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </nav>
         </div>
       </header>
+      {user && <OfflineSupport lang={lang} />}
       {children}
       {user && <FeedbackButton lang={lang} />}
     </div>
