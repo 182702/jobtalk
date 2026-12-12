@@ -434,7 +434,7 @@ main > *:nth-child(n + 6) { animation-delay: 0.15s; }
 body:has(.publicInvoice) .tabbar, body:has(.publicInvoice) .topActions, body:has(.publicInvoice) .fbBtn { display: none; }
 body:has(.publicInvoice) main, body:has(.reqPage) main { padding-bottom: 40px; }
 /* The landing page brings its own nav and background. */
-body:has(.landing) { background: #06102a; }
+body:has(.landing) { background: #101114; }
 body:has(.landing) .topbar { display: none; }
 
 @media print {

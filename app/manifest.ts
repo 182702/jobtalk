@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Talk through the job. Get the invoice.",
     start_url: "/new",
     display: "standalone",
-    background_color: "#06102a",
-    theme_color: "#06102a",
+    background_color: "#101114",
+    theme_color: "#101114",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
       { src: "/brand/icon.png", sizes: "512x512", type: "image/png", purpose: "any" },

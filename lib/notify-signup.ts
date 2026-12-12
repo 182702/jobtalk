@@ -40,7 +40,7 @@ export async function notifyIfNewSignup(profile: Profile) {
       html: `<div style="font:16px/1.5 system-ui,sans-serif;color:#1c1c1a">
 <p>🎉 <b>${escapeHtml(profile.email)}</b> just signed up for VoiceBill Pro.</p>
 <p style="color:#6b6a64">${escapeHtml(when)} Central. ${escapeHtml(total)}</p>
-<p><a href="${appUrl()}/admin" style="display:inline-block;background:#e8590c;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Open owner dashboard</a></p>
+<p><a href="${appUrl()}/admin" style="display:inline-block;background:#ff7900;color:#101114;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Open owner dashboard</a></p>
 <p style="color:#6b6a64;font-size:14px">Tip: hit Reply to say hi. It goes straight to them.</p></div>`,
     });
   } catch (err) {

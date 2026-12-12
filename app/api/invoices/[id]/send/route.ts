@@ -46,7 +46,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const html = `<div style="font:16px/1.5 system-ui,sans-serif;color:#1c1c1a;max-width:560px">
 <p>${escapeHtml(L.emailGreeting(invoice.customer_name))}</p>
 <p>${est ? L.estimateBody(num, escapeHtml(biz), formatCents(invoice.total_cents)) : L.emailBody(num, escapeHtml(biz), formatCents(balanceCents(invoice) || invoice.total_cents))}</p>
-<p><a href="${link}" style="display:inline-block;background:#e8590c;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">${W.view}</a></p>
+<p><a href="${link}" style="display:inline-block;background:#ff7900;color:#101114;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">${W.view}</a></p>
 ${est ? `<p>${L.estimateApprove}</p>` : ""}
 ${canPayByCard(invoice, profile) ? `<p>${L.payByCardNote}</p>` : ""}
 ${profile.payment_instructions && !est ? `<p><b>${L.howToPay}</b><br>${escapeHtml(profile.payment_instructions).replace(/\n/g, "<br>")}</p>` : ""}

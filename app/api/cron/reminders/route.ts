@@ -92,7 +92,7 @@ export async function GET(request: Request) {
     const html = `<div style="font:16px/1.5 system-ui,sans-serif;color:#1c1c1a;max-width:560px">
 <p>${escapeHtml(L.emailGreeting(row.customer_name))}</p>
 <p>${L.reminderBody(num, escapeHtml(biz), formatCents(owed), sentOn)}</p>
-<p><a href="${link}" style="display:inline-block;background:#e8590c;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">${L.viewInvoice}</a></p>
+<p><a href="${link}" style="display:inline-block;background:#ff7900;color:#101114;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">${L.viewInvoice}</a></p>
 ${cardOk ? `<p>${L.payByCardNote}</p>` : ""}
 ${profile.payment_instructions ? `<p><b>${L.howToPay}</b><br>${escapeHtml(profile.payment_instructions).replace(/\n/g, "<br>")}</p>` : ""}
 <p>${L.reminderAlreadyPaid}</p>

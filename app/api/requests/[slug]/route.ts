@@ -101,7 +101,7 @@ export async function POST(request: Request, { params }: Ctx) {
           html: `<div style="font:16px/1.5 system-ui,sans-serif;color:#1c1c1a"><p>📋 <b>New job request</b> from your VoiceBill Pro link.</p><table style="border-collapse:collapse">${rows
             .filter(([, v]) => v)
             .map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#6b6a64;vertical-align:top">${k}</td><td style="padding:4px 0;white-space:pre-wrap">${escapeHtml(v)}</td></tr>`)
-            .join("")}</table><p><a href="${url}" style="display:inline-block;background:#e8590c;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Open in Lead Tracker</a></p></div>`,
+            .join("")}</table><p><a href="${url}" style="display:inline-block;background:#ff7900;color:#101114;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Open in Lead Tracker</a></p></div>`,
         });
       } catch (err) {
         console.error("request: contractor email failed", err);
