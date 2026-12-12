@@ -222,6 +222,15 @@ export function InvoiceActions({
           <button type="button" className="alt small" onClick={startEdit}>{T("Edit")}</button>
         </div>
         {invoice.sent_at && <p className="muted small" style={{ marginBottom: 0 }}>{T("Last sent")} <LocalTime iso={invoice.sent_at} lang={uiLang} /></p>}
+        {invoice.view_count !== undefined &&
+          (invoice.last_viewed_at ? (
+            <p className="small viewedLine" style={{ marginBottom: 0 }}>
+              👀 {T("Customer opened it")} <LocalTime iso={invoice.last_viewed_at} lang={uiLang} />
+              {(invoice.view_count ?? 0) > 1 && <span className="muted"> · {T("{n} times", { n: invoice.view_count ?? 0 })}</span>}
+            </p>
+          ) : (
+            invoice.sent_at && <p className="muted small" style={{ marginBottom: 0 }}>{T("Not opened yet")}</p>
+          ))}
         {invoice.sent_at && !est && invoice.status === "unpaid" && invoice.reminders_sent !== undefined && (
           <div className="remindLine">
             {!profile.reminders_enabled ? (

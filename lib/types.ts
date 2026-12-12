@@ -43,6 +43,9 @@ export type Invoice = {
   last_reminder_at?: string | null;
   reminders_off?: boolean;
   doc_type?: "invoice" | "estimate"; // absent before the 0010 migration
+  viewed_at?: string | null; // these three are absent before the 0014 migration
+  last_viewed_at?: string | null;
+  view_count?: number;
   paid_via?: "card" | null; // these three are absent before the 0008 migration
   stripe_checkout_session_id?: string | null;
   stripe_payment_intent_id?: string | null;

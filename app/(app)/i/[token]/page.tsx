@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { InvoiceView } from "@/components/InvoiceView";
 import { PayButton } from "@/components/PayButton";
+import { ViewPing } from "@/components/ViewPing";
 import { canPayByCard, recordCardPayment, syncCardPayment } from "@/lib/card-payments";
 import { t } from "@/lib/i18n";
 import { businessName, docWords, invoiceLabel } from "@/lib/invoice";
@@ -64,6 +65,7 @@ export default async function PublicInvoicePage({ params, searchParams }: Props)
         <PayButton token={token} label={L.payByCard(formatCents(balanceCents(found.invoice)))} errorText={L.payUnavailable} />
       )}
       <InvoiceView invoice={found.invoice} profile={found.profile} />
+      <ViewPing token={token} />
       <div className="btns noprint">
         <a className="btn alt" href={`/i/${token}/pdf`}>{L.downloadPdf}</a>
       </div>

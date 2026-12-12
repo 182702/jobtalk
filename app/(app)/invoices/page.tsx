@@ -19,6 +19,7 @@ type Row = {
   doc_type?: "invoice" | "estimate";
   line_items: { rate_cents: number }[];
   invoice_payments?: { amount_cents: number }[];
+  viewed_at?: string | null;
 };
 const COLUMNS = "id, number, customer_name, issued_on, status, total_cents, line_items(rate_cents)";
 
@@ -34,7 +35,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   // doc_type needs the 0010 migration; fall back to the older columns without it.
   // Newer columns need later migrations; fall back step by step without them.
   const list500 = (cols: string) => supabase.from("invoices").select(cols).order("number", { ascending: false }).limit(500);
-  let res = await list500(`${COLUMNS}, doc_type, invoice_payments(amount_cents)`);
+  let res = await list500(`${COLUMNS}, doc_type, viewed_at, invoice_payments(amount_cents)`);
+  if (res.error) res = await list500(`${COLUMNS}, doc_type, invoice_payments(amount_cents)`);
   if (res.error) res = await list500(`${COLUMNS}, doc_type`);
   if (res.error) res = await list500(COLUMNS);
   const rows = res.data;
@@ -99,6 +101,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   {i.customer_name || T("Customer")}
                   <small>
                     {invoiceLabel(i.number)} · {formatDate(i.issued_on, lang === "es" ? "es-US" : "en-US")}
+                    {i.viewed_at && i.status === "unpaid" && <span className="viewedTag"> · 👀 {T("Viewed")}</span>}
                   </small>
                 </span>
                 <span style={{ whiteSpace: "nowrap" }}>

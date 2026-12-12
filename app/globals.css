@@ -344,3 +344,7 @@ input::placeholder, textarea::placeholder { color: rgba(156, 173, 214, 0.55); fo
 .fileHidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .fileBtn { display: inline-flex; margin: 0; color: var(--ink) !important; font-size: 14px; cursor: pointer; }
 .fileHidden:focus-visible + .fileBtn { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Invoice "Viewed": the customer opened the link */
+.viewedLine { color: #9cc4ff; margin-top: 10px; }
+.viewedTag { color: #9cc4ff; }
