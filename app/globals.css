@@ -248,8 +248,9 @@ button.micBig.rec { animation: recPulse 1.4s ease-in-out infinite; }
 .adminRow small + small { margin-top: 2px; }
 
 /* Filter chips */
-.tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-.tabs a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line2); background: var(--surface); text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 600; transition: background 0.15s ease; }
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs a { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line2); background: var(--surface); text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 600; transition: background 0.15s ease; }
 .tabs a:hover { background: var(--surface2); }
 .tabs a.on { background: var(--accent); color: var(--onacc); border-color: var(--accent); }
 .tabs.scroll { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }

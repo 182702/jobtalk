@@ -22,18 +22,19 @@ export function monthKey(d: Date = new Date()): string {
 }
 
 /**
- * Money received in a month. Recorded payments (deposits, card, cash...) count on the day
- * they were paid; an invoice simply marked paid with no payments counts on the day it was marked.
+ * Money received in a month. Each recorded payment counts on the day it was paid. An invoice
+ * marked paid also counts whatever part of its total wasn't recorded as a payment, on the day
+ * it was marked paid, so the number matches what was really collected.
  */
 export function collectedIn(invoices: DashInvoice[], month: string): number {
   let sum = 0;
   for (const i of invoices) {
     if (isEstimate(i)) continue;
     const pays = i.invoice_payments ?? [];
-    if (pays.length) {
-      for (const p of pays) if (p.paid_on?.startsWith(month)) sum += p.amount_cents;
-    } else if (i.status === "paid" && i.paid_at && monthKey(new Date(i.paid_at)) === month) {
-      sum += i.total_cents;
+    for (const p of pays) if (p.paid_on?.startsWith(month)) sum += p.amount_cents;
+    if (i.status === "paid" && i.paid_at && monthKey(new Date(i.paid_at)) === month) {
+      const recorded = pays.reduce((s, p) => s + p.amount_cents, 0);
+      sum += Math.max(0, i.total_cents - recorded);
     }
   }
   return sum;

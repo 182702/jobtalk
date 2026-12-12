@@ -14,6 +14,11 @@ describe("dashboard money", () => {
     expect(collectedIn(list, "2026-12")).toBe(23000);
     expect(collectedIn(list, "2026-11")).toBe(11000);
   });
+  it("counts the unrecorded rest when an invoice with a deposit is marked paid", () => {
+    const list = [inv({ id: "d", status: "paid", paid_at: "2026-12-08T12:00:00", total_cents: 80000, invoice_payments: [{ amount_cents: 30000, paid_on: "2026-12-01" }] })];
+    expect(collectedIn(list, "2026-12")).toBe(80000);
+    expect(collectedIn(list, "2026-11")).toBe(0);
+  });
   it("sums what was invoiced in the month, without estimates", () => {
     expect(invoicedIn([inv({ total_cents: 500 }), inv({ total_cents: 700, issued_on: "2026-11-30" }), inv({ total_cents: 900, doc_type: "estimate" })], "2026-12")).toBe(500);
   });
