@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
-import { escapeHtml, resend } from "@/lib/email";
+import { emailsDisabled, escapeHtml, resend } from "@/lib/email";
 import { appUrl } from "@/lib/env";
 import { REQUEST_STRINGS, safeFirstName, SLUG_RE } from "@/lib/job-request";
 import { ymd } from "@/lib/leads";
@@ -79,7 +79,8 @@ export async function POST(request: Request, { params }: Ctx) {
 
   const business = owner.business_name || "the business";
   const from = process.env.EMAIL_FROM;
-  const sentConfirmation = !!(d.email && from && process.env.RESEND_API_KEY);
+  const simulated = emailsDisabled();
+  const sentConfirmation = !!(d.email && from && process.env.RESEND_API_KEY) && !simulated;
   if (from && process.env.RESEND_API_KEY) {
     after(async () => {
       const mail = resend();
@@ -123,5 +124,5 @@ export async function POST(request: Request, { params }: Ctx) {
       }
     });
   }
-  return NextResponse.json({ ok: true, emailed: sentConfirmation });
+  return NextResponse.json({ ok: true, emailed: sentConfirmation, simulated: simulated && !!d.email });
 }

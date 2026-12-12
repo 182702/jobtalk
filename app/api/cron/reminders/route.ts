@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { escapeHtml, resend } from "@/lib/email";
+import { emailsDisabled, escapeHtml, resend } from "@/lib/email";
 import { appUrl, requireEnv } from "@/lib/env";
 import { t } from "@/lib/i18n";
 import { businessName, formatDate, invoiceLabel, missingPriceCount, normalizeItems } from "@/lib/invoice";
@@ -26,6 +26,9 @@ export async function GET(request: Request) {
   if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Preview switch: no reminder is sent, and none is counted as sent.
+  if (emailsDisabled()) return NextResponse.json({ ok: true, skipped: "email is simulated (preview)" });
 
   const admin = createAdminClient();
   const cutoff = new Date(Date.now() - REMINDER_DAYS[0] * 24 * 3600 * 1000).toISOString();

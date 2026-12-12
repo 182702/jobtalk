@@ -92,7 +92,7 @@ export function InvoiceActions({
     }
     const { res, data } = await call("send", `/api/invoices/${invoice.id}/send`, { method: "POST", body: JSON.stringify({ confirmMissingPrices }) });
     if (!res.ok) return setMsg({ err: data.error || T("Something went wrong. Try again.") });
-    setMsg({ ok: data.simulated ? T("Email simulated") : T("Sent to {email}.", { email: invoice.customer_email }) });
+    setMsg({ ok: data.simulated ? T("Email simulated (preview): nothing was sent.") : T("Sent to {email}.", { email: invoice.customer_email }) });
     router.refresh();
   }
 

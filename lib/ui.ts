@@ -126,6 +126,7 @@ export const ES: Record<string, string> = {
   "Speak the job": "Crear factura por voz",
   "Create voice invoice": "Crear factura por voz",
   "Email simulated": "Correo simulado",
+  "Email simulated (preview): nothing was sent.": "Correo simulado (vista previa): no se mandó nada.",
   "Still owed": "Todavía le deben",
   "Your money shows up here once you send your first invoice. Nothing is made up: every number comes from your own jobs.": "Su dinero aparece aquí cuando mande su primera factura. No inventamos nada: cada número sale de sus propios trabajos.",
   "unpaid invoices": "facturas sin pagar",

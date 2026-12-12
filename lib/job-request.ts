@@ -54,6 +54,7 @@ export const REQUEST_STRINGS = {
     thanks: "Request sent!",
     thanksBody: (b: string) => `${b} got your request and will reach out soon.`,
     thanksEmail: "We also sent a confirmation to your email.",
+    simulatedEmail: "Preview only: the confirmation email was simulated and not sent.",
     powered: "Sent with VoiceBill Pro",
     // Confirmation email to the customer
     mailSubject: (b: string) => `We got your request: ${b}`,
@@ -82,6 +83,7 @@ export const REQUEST_STRINGS = {
     thanks: "¡Solicitud enviada!",
     thanksBody: (b: string) => `${b} recibió su solicitud y le contactará pronto.`,
     thanksEmail: "También le mandamos una confirmación a su correo.",
+    simulatedEmail: "Solo vista previa: el correo de confirmación fue simulado y no se mandó.",
     powered: "Enviado con VoiceBill Pro",
     mailSubject: (b: string) => `Recibimos su solicitud: ${b}`,
     mailBody: (first: string, b: string) =>

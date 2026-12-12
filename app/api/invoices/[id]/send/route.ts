@@ -55,10 +55,8 @@ ${profile.payment_instructions && !est ? `<p><b>${L.howToPay}</b><br>${escapeHtm
 <p style="color:#6b6a64;font-size:12px">${L.madeWith}</p></div>`;
 
   // Preview safety switch: nothing is sent, and the app says so.
-  if (emailsDisabled()) {
-    await supabase.from("invoices").update({ sent_at: new Date().toISOString() }).eq("id", id);
-    return NextResponse.json({ ok: true, simulated: true });
-  }
+  // Nothing is sent and nothing is recorded as sent: "Last sent" stays accurate.
+  if (emailsDisabled()) return NextResponse.json({ ok: true, simulated: true, sent: false });
   let sendError: unknown;
   try {
     const { error } = await resend().emails.send({

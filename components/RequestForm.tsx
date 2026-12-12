@@ -10,7 +10,7 @@ export function RequestForm({ slug, business, lang: initial }: { slug: string; b
   const [f, setF] = useState({ name: "", phone: "", email: "", job: "", address: "", website: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<null | { emailed: boolean }>(null);
+  const [done, setDone] = useState<null | { emailed: boolean; simulated: boolean }>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setF((x) => ({ ...x, [k]: e.target.value }));
     setError("");
@@ -32,7 +32,7 @@ export function RequestForm({ slug, business, lang: initial }: { slug: string; b
     const data = res ? await res.json().catch(() => ({})) : {};
     setBusy(false);
     if (!res?.ok) return setError(data.error || S.error);
-    setDone({ emailed: !!data.emailed });
+    setDone({ emailed: !!data.emailed, simulated: !!data.simulated });
   }
 
   if (done) {
@@ -42,6 +42,7 @@ export function RequestForm({ slug, business, lang: initial }: { slug: string; b
         <h1>{S.thanks}</h1>
         <p>{S.thanksBody(business)}</p>
         {done.emailed && <p className="muted small">{S.thanksEmail}</p>}
+        {done.simulated && <p className="muted small">{S.simulatedEmail}</p>}
       </div>
     );
   }
