@@ -4,6 +4,8 @@ import { requireProfile } from "@/lib/auth";
 import { formatDate, invoiceLabel } from "@/lib/invoice";
 import { formatCents } from "@/lib/money";
 import { balanceCents, paidCents } from "@/lib/payments";
+import { collectedIn, invoicedIn, monthKey } from "@/lib/dashboard";
+import { Icon } from "@/components/Icon";
 import { translator } from "@/lib/ui";
 import { getUiLang } from "@/lib/ui-server";
 
@@ -18,8 +20,9 @@ type Row = {
   total_cents: number;
   doc_type?: "invoice" | "estimate";
   line_items: { rate_cents: number }[];
-  invoice_payments?: { amount_cents: number }[];
+  invoice_payments?: { amount_cents: number; paid_on?: string }[];
   viewed_at?: string | null;
+  paid_at?: string | null;
 };
 const COLUMNS = "id, number, customer_name, issued_on, status, total_cents, line_items(rate_cents)";
 
@@ -35,7 +38,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   // doc_type needs the 0010 migration; fall back to the older columns without it.
   // Newer columns need later migrations; fall back step by step without them.
   const list500 = (cols: string) => supabase.from("invoices").select(cols).order("number", { ascending: false }).limit(500);
-  let res = await list500(`${COLUMNS}, doc_type, viewed_at, invoice_payments(amount_cents)`);
+  let res = await list500(`${COLUMNS}, doc_type, viewed_at, paid_at, invoice_payments(amount_cents, paid_on)`);
   if (res.error) res = await list500(`${COLUMNS}, doc_type, invoice_payments(amount_cents)`);
   if (res.error) res = await list500(`${COLUMNS}, doc_type`);
   if (res.error) res = await list500(COLUMNS);
@@ -48,12 +51,33 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const outstanding = unpaid.reduce((s, i) => s + owed(i), 0);
   const hasEstimates = all.some(isEst);
   const taxYears = [...new Set(all.filter((i) => !isEst(i)).map((i) => Number(i.issued_on.slice(0, 4))))].sort((a, b) => b - a);
+  // Real figures only: from this account's own invoices and payments. Nothing is made up.
+  const thisMonth = monthKey();
+  const lastMonth = monthKey(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1));
+  const billedThisMonth = invoicedIn(all, thisMonth);
+  const collectedThisMonth = collectedIn(all, thisMonth);
+  const collectedLastMonth = collectedIn(all, lastMonth);
+  const hasMoney = all.some((i) => !isEst(i));
   const list =
     filter === "all" ? all : filter === "estimates" ? all.filter(isEst) : all.filter((i) => !isEst(i) && i.status === filter);
 
   return (
     <main>
-      <h1>{T("Invoices")}</h1>
+      <div className="dashHead">
+        <h1>{T("Invoices")}</h1>
+      </div>
+      <Link className="voiceCta" href="/new" aria-label={T("New invoice by voice")}>
+        <span className="vcIcon">
+          <Icon name="mic" size={30} strokeWidth={2.2} />
+        </span>
+        <span>
+          <b>{T("Speak the job")}</b>
+          <span>{T("Say what you did. Get the invoice.")}</span>
+        </span>
+        <span className="vcGo">
+          <Icon name="arrow" size={24} strokeWidth={2.4} />
+        </span>
+      </Link>
       {!profile.business_name && (
         <div className="card">
           <b>{T("Finish setting up (1 minute)")}</b>
@@ -61,20 +85,48 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           <Link className="btn small" href="/start">{T("Start setup")}</Link>
         </div>
       )}
-      <div className="stats">
-        <div className="stat">
-          <span className="muted small">{T("Outstanding")}</span>
-          <b>{formatCents(outstanding)}</b>
+      {hasMoney && (
+        <div className="metrics">
+          <div className="metric good">
+            <span className="mLabel">
+              <Icon name="cash" size={16} />
+              {T("Collected this month")}
+            </span>
+            <span className="mValue">{formatCents(collectedThisMonth)}</span>
+            <span className="mNote">{T("Last month")}: {formatCents(collectedLastMonth)}</span>
+          </div>
+          <div className="metric owed">
+            <span className="mLabel">
+              <Icon name="clock" size={16} />
+              {T("Still owed")}
+            </span>
+            <span className="mValue">{formatCents(outstanding)}</span>
+            <span className="mNote">{unpaid.length} {T("unpaid invoices")}</span>
+          </div>
+          <div className="metric">
+            <span className="mLabel">
+              <Icon name="invoice" size={16} />
+              {T("Invoiced this month")}
+            </span>
+            <span className="mValue">{formatCents(billedThisMonth)}</span>
+          </div>
+          <div className="metric">
+            <span className="mLabel">
+              <Icon name="customers" size={16} />
+              {T("Customers")}
+            </span>
+            <span className="mValue">{new Set(all.filter((i) => !isEst(i)).map((i) => i.customer_name?.trim().toLowerCase())).size}</span>
+          </div>
         </div>
-        <div className="stat">
-          <span className="muted small">{T("Unpaid invoices")}</span>
-          <b>{unpaid.length}</b>
-        </div>
-      </div>
+      )}
 
       {all.length === 0 ? (
-        <div className="card">
+        <div className="card empty">
+          <div className="emptyIcon">
+            <Icon name="invoice" size={30} />
+          </div>
           <h2>{T("No invoices yet")}</h2>
+          <p>{T("Your money shows up here once you send your first invoice. Nothing is made up: every number comes from your own jobs.")}</p>
           <ol className="steps">
             <li className={profile.business_name ? "done" : ""}>
               {profile.business_name ? "✓ " : ""}
@@ -87,6 +139,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         </div>
       ) : (
         <>
+          <div className="sectionHead">
+            <h2>{T("Recent invoices")}</h2>
+          </div>
           <div className="tabs">
             {(hasEstimates ? (["all", "unpaid", "paid", "estimates"] as const) : (["all", "unpaid", "paid"] as const)).map((f) => (
               <Link key={f} href={f === "all" ? "/invoices" : `/invoices?show=${f}`} className={filter === f ? "on" : ""}>

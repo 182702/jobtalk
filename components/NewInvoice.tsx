@@ -220,11 +220,11 @@ export function NewInvoice({
       />
       <div className="btns">
         {micSupported && (
-          <button type="button" className={recording ? "rec" : "alt"} onClick={toggleMic} aria-pressed={recording}>
+          <button type="button" className={recording ? "rec micBig" : "micBig"} onClick={toggleMic} aria-pressed={recording}>
             {recording ? T("■ Stop") : T("🎙 Speak")}
           </button>
         )}
-        <button type="button" onClick={makeInvoice} disabled={busy || recording}>
+        <button type="button" className="alt micBig" onClick={makeInvoice} disabled={busy || recording}>
           {busy ? T("Working…") : T("Make invoice")}
         </button>
       </div>

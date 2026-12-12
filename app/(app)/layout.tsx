@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { AppNav } from "@/components/AppNav";
 import { FeedbackButton } from "@/components/FeedbackButton";
+import { Icon } from "@/components/Icon";
 import { LangSwitch } from "@/components/LangSwitch";
 import { createClient } from "@/lib/supabase/server";
 import { translator } from "@/lib/ui";
 import { getUiLang } from "@/lib/ui-server";
 
-/** Top bar and feedback button for the app pages (everything except the home page). */
+/** Top bar, navigation and feedback button for the app pages (everything except the home page). */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
   const {
@@ -15,42 +17,39 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const T = translator(lang);
 
   return (
-    <div lang={lang}>
+    <div lang={lang} className={user ? "appShell authed" : "appShell"}>
       <header className="topbar">
         <div className={user ? "in authed" : "in"}>
           <Link className="logo" href={user ? "/invoices" : "/"}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/icon.png" alt="" width={28} height={28} />
+            <img src="/brand/icon.png" alt="" width={32} height={32} />
             <span className="logoText">
               VoiceBill <span>Pro</span>
             </span>
           </Link>
-          <nav>
+          {user && <AppNav lang={lang} />}
+          <div className="topActions">
             {user ? (
               <>
-                <Link href="/invoices">{T("Invoices")}</Link>
-                <Link href="/leads">{T("Leads")}</Link>
-                <Link href="/settings">{T("Settings")}</Link>
-                <Link className="btn small" href="/new">
-                  {T("+ New")}
-                </Link>
-                <LangSwitch lang={lang} className="navOut" />
+                <LangSwitch lang={lang} />
                 <form action="/auth/signout" method="post" className="navOut">
-                  <button type="submit" className="linkish">
-                    {T("Log out")}
+                  <button type="submit" className="iconBtn" aria-label={T("Log out")} title={T("Log out")}>
+                    <Icon name="logout" size={20} />
                   </button>
                 </form>
               </>
             ) : (
               <>
                 <LangSwitch lang={lang} />
-                <Link href="/login">{T("Log in")}</Link>
+                <Link className="topLink" href="/login">
+                  {T("Log in")}
+                </Link>
                 <Link className="btn small" href="/signup">
                   {T("Sign up")}
                 </Link>
               </>
             )}
-          </nav>
+          </div>
         </div>
       </header>
       {children}
