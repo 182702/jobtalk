@@ -46,3 +46,17 @@ Nothing here has been pushed, merged, deployed, or applied to production.
 - 20 (migrations need owner approval).
 - 26 (no sandbox project designated, so Preview cannot be allowed to run).
 - Item 22 is a known gap. Decide whether to accept it or to test with a dedicated sandbox before release.
+
+## Run at this step (local only, no production access)
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 33 | Fresh clone with 0015, 0016, 0017 applied together | PASS | create_invoice md5 a4c9… (repo version); anon cannot execute, authenticated can |
+| 34 | 0016 rehearsal C1–C5 on the combined clone | PASS | 5/5 (clone-only sequence reset applied) |
+| 35 | 0017 before/after and signed-in create | PASS | anon refused by permission check; signed-in create returns an id |
+| 36 | HTTP suite (H1–H12, R1–R2) against sandbox with 0015–0017 | PASS | 14/14 |
+| 37 | Browser: fix-and-resubmit / reload mid-upload | PASS | 11/11 and 12/12 |
+| 38 | Anon RPC over HTTP: create_invoice and remember_prices | PASS | HTTP 401, 42501 permission denied |
+| 39 | Unit suite / typecheck / lint | PASS | 118 passed, 14 skipped; tsc OK; lint 0 errors, 8 warnings |
+
+**Not yet done (blocked on the production function text):** item 32 remains a blocker. The reconstructed production body, its MD5 match, the exact diff, the corrected 0015 and the production-restoring rollback are all pending. The repo-version tests above prove the repo migrations work together, not that they preserve production's logic.
+
