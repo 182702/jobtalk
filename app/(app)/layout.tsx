@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppNav } from "@/components/AppNav";
 import { FeedbackButton } from "@/components/FeedbackButton";
+import { OfflineSync } from "@/components/OfflineSync";
 import { Icon } from "@/components/Icon";
 import { LangSwitch } from "@/components/LangSwitch";
 import { cookies } from "next/headers";
@@ -17,6 +18,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const lang = await getUiLang();
   const T = translator(lang);
   const theme = (await cookies()).get("vb_theme")?.value === "light" ? "light" : "dark";
+  // Settings the offline voice screen needs (saved on the phone). Signed-out visitors skip this.
+  const { data: prof } = user ? await supabase.from("profiles").select("business_name, hourly_rate_cents, tax_rate_bps").eq("id", user.id).maybeSingle() : { data: null };
 
   return (
     <div lang={lang} data-theme={theme} className={user ? "appShell authed" : "appShell"}>
@@ -56,6 +59,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </header>
       {children}
       {user && <FeedbackButton lang={lang} />}
+      {user && prof && (
+        <OfflineSync userId={user.id} businessName={prof.business_name ?? ""} hourlyRateCents={prof.hourly_rate_cents ?? 0} taxRateBps={prof.tax_rate_bps ?? 0} />
+      )}
     </div>
   );
 }
