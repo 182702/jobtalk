@@ -133,4 +133,4 @@ No duplicate records were reported by the backup. P8 is complete.
 - voicebillpro.com: no RESEND/ANTHROPIC/STRIPE variable has Preview checked (owner confirmed).
 - Still open: Ignored Build Step on both projects; Anthropic usage check.
 - voicebillpro: Ignored Build Step set to "Only build production" (owner screenshot confirmed; command begins `if [ "$VERCEL_ENV" == "production" ]; then exit`).
-- voicebillpro.com: Ignored Build Step still to confirm.
+- voicebillpro.com: Ignored Build Step set to "Only build production" (owner screenshot; "Ignored build step updated" confirmed after save).
