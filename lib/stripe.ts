@@ -4,6 +4,9 @@ import { requireEnv } from "@/lib/env";
 
 let client: Stripe | null = null;
 export function stripe() {
+  if (process.env.VERCEL_ENV === "preview" && /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "")) {
+    throw new Error("A live Stripe key is not allowed in preview deployments");
+  }
   // STRIPE_API_HOST (e.g. "127.0.0.1:12111") points at a local mock for testing; never set it in production.
   const mock = process.env.STRIPE_API_HOST?.split(":");
   client ??= new Stripe(

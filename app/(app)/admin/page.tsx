@@ -57,6 +57,8 @@ export default async function AdminPage() {
 
   const business = new Map((profilesRes.data ?? []).map((p) => [p.id as string, (p.business_name as string) || ""]));
   const plans = new Map((subsRes.data ?? []).map((s) => [s.user_id as string, s.plan === "solo" ? "solo" : "free"] as const));
+  // Server-rendered admin page: reading the clock per request is intended.
+  // eslint-disable-next-line react-hooks/purity
   const weekAgo = Date.now() - 7 * DAY;
 
   const rows: Row[] = (usersRes.data?.users ?? []).map((u) => ({
