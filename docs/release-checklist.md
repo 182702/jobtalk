@@ -80,7 +80,7 @@ Run them only in a read-only transaction, one block at a time.
 | 46 | P6 remember_prices exists | false (0016 not applied) | false | PASS |
 | 47 | P6 anon / authenticated | absent | absent | PASS |
 | 48 | P7 RLS invoices, line_items, profiles, price_list | true | true (all four) | PASS |
-| 49 | P8 row counts | compare with backup | invoices 4, line_items 12, profiles 17, price_list 12 | OPEN: no backup count was provided for comparison |
+| 49 | P8 row counts | match the Termux backup | invoices 4, line_items 12, profiles 17, price_list 12. All match the backup | PASS |
 | 50 | P9 request keys / duplicates | 0 / 0 | 0 / 0 | PASS |
 
 **Production matches the repo baseline for all checks that have an expected value, except P8, which needs the backup counts.**
@@ -89,4 +89,26 @@ Production is the pre-0015, pre-0016 state. Nothing has been applied.
 ## Backup comparison (open)
 Send the `rows=` lines from the most recent backup's SUMMARY.txt (one per table). The counts only, no data.
 Alternatively, run the read-only backup script again now and send the counts. This gives a current baseline just before any migration.
+
+## Production row-count baseline (Termux backup, owner-provided)
+Pre-migration baseline. Use these counts for the post-apply comparison in `docs/production-apply-runbook.md`.
+
+| Table | Rows |
+|---|---|
+| profiles | 17 |
+| invoices | 4 |
+| line_items | 12 |
+| subscriptions | 17 |
+| usage | 5 |
+| ai_requests | 4 |
+| demo_requests | 5 |
+| feedback | 0 |
+| invoice_signatures | 1 |
+| job_request_hits | 1 |
+| leads | 1 |
+| price_list | 12 |
+| waitlist | 0 |
+| auth users | 17 |
+
+No duplicate records were reported by the backup. P8 is complete.
 
