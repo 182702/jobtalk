@@ -3,35 +3,41 @@ import { OfflineRepo, memoryBackend } from "@/lib/offline/repo";
 import { runSync } from "@/lib/offline/sync";
 import type { Draft } from "@/lib/types";
 
-type Row = { userId: string; original_note: string; issued_on: string; customer_name: string; created_at: number };
+type Row = { userId: string; requestKey: string | null; customer_name: string; id: string };
 
-/** A stand-in for the server: saves invoices for the signed-in account, and can drop a response after saving. */
+/**
+ * A stand-in for the server. It follows the same rule as create_invoice (migration 0015):
+ * one invoice per account and request key. A repeated key returns the invoice already saved.
+ */
 function fakeServer() {
   const rows: Row[] = [];
+  const posted: (string | null)[] = [];
   const state = { session: null as string | null, dropNextPostAfterSave: false, posts: 0 };
   const fetchImpl = (async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     if (url === "/api/offline-check") {
       if (!state.session) return new Response("{}", { status: 401 });
-      if (!body.note) return Response.json({ userId: state.session });
-      // Server-side window: the phone reports only how long ago its first attempt was.
-      const sinceOk = (r: Row) => body.elapsed_ms === undefined || r.created_at >= Date.now() - body.elapsed_ms - 2 * 60 * 1000;
-      const hit = rows.find((r) => r.userId === state.session && r.original_note === body.note && r.issued_on === body.issued_on && r.customer_name === body.customer_name && sinceOk(r));
-      return Response.json({ userId: state.session, exists: !!hit });
+      return Response.json({ userId: state.session });
     }
     if (url === "/api/invoices") {
       state.posts++;
       if (!state.session) return new Response("{}", { status: 401 });
-      rows.push({ userId: state.session, original_note: body.original_note, issued_on: body.issued_on, customer_name: body.customer_name, created_at: Date.now() });
+      const key: string | null = body.client_request_id ?? null;
+      posted.push(key);
+      let row = key ? rows.find((r) => r.userId === state.session && r.requestKey === key) : undefined;
+      if (!row) {
+        row = { userId: state.session, requestKey: key, customer_name: body.customer_name, id: `inv-${rows.length + 1}` };
+        rows.push(row);
+      }
       if (state.dropNextPostAfterSave) {
         state.dropNextPostAfterSave = false;
         throw new TypeError("connection lost after save");
       }
-      return Response.json({ id: "x" }, { status: 200 });
+      return Response.json({ id: row.id }, { status: 200 });
     }
     return new Response("not found", { status: 404 });
   }) as unknown as typeof fetch;
-  return { rows, state, fetch: fetchImpl };
+  return { rows, posted, state, fetch: fetchImpl };
 }
 
 const draft = (name: string, note = `Fixed the sink for ${name}. 1 hour at $85.`): Draft => ({
@@ -45,14 +51,18 @@ const draft = (name: string, note = `Fixed the sink for ${name}. 1 hour at $85.`
   items: [{ description: "Labor", quantity: 1, rate_cents: 8500 }],
 });
 
-function deps(repo: OfflineRepo, server: ReturnType<typeof fakeServer>, online = true, phoneClockOffsetMs = 0) {
-  let t = Date.now() + phoneClockOffsetMs;
+function deps(repo: ReturnType<typeof newRepo>, server: ReturnType<typeof fakeServer>, online = true) {
+  let t = Date.now();
   return { repo, fetch: server.fetch, online: () => online, now: () => (t += 1000) };
+}
+
+function newRepo() {
+  return new OfflineRepo(memoryBackend());
 }
 
 describe("account switching during upload", () => {
   it("never uploads another account's drafts", async () => {
-    const repo = new OfflineRepo(memoryBackend());
+    const repo = newRepo();
     const server = fakeServer();
     await repo.enqueue("acct-a", draft("Dana Smith"));
     server.state.session = "acct-b";
@@ -63,7 +73,7 @@ describe("account switching during upload", () => {
   });
 
   it("uploads a draft once its own account is signed in", async () => {
-    const repo = new OfflineRepo(memoryBackend());
+    const repo = newRepo();
     const server = fakeServer();
     await repo.enqueue("acct-a", draft("Dana Smith"));
     server.state.session = "acct-b";
@@ -75,8 +85,8 @@ describe("account switching during upload", () => {
     expect(await repo.pendingCount()).toBe(0);
   });
 
-  it("stops and keeps everything when nobody is signed in", async () => {
-    const repo = new OfflineRepo(memoryBackend());
+  it("stops and keeps every draft when nobody is signed in", async () => {
+    const repo = newRepo();
     const server = fakeServer();
     await repo.enqueue("acct-a", draft("Dana Smith"));
     const r = await runSync(deps(repo, server));
@@ -84,11 +94,43 @@ describe("account switching during upload", () => {
     expect(server.state.posts).toBe(0);
     expect(await repo.pendingCount("acct-a")).toBe(1);
   });
+
+  it("removes the old account's rates and customers when another account is signed in", async () => {
+    const repo = newRepo();
+    const server = fakeServer();
+    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    server.state.session = "acct-b";
+    await runSync(deps(repo, server));
+    expect(await repo.getSettings()).toBeNull();
+    expect(await repo.pendingCount("acct-a")).toBe(1);
+  });
+
+  it("when signed out, clears rates and customers from the phone but keeps every waiting invoice", async () => {
+    const repo = newRepo();
+    const server = fakeServer();
+    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    await repo.enqueue("acct-a", draft("Joe Lee"));
+    const r = await runSync(deps(repo, server)); // nobody signed in
+    expect(r.outcome).toBe("signed-out");
+    expect(await repo.getSettings()).toBeNull();
+    expect(await repo.pendingCount("acct-a")).toBe(2);
+  });
+
+  it("keeps rates and customers when the same account is signed in", async () => {
+    const repo = newRepo();
+    const server = fakeServer();
+    server.state.session = "acct-a";
+    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await runSync(deps(repo, server));
+    expect((await repo.getSettings())?.customers).toEqual([{ name: "Dana Smith", email: "" }]);
+  });
 });
 
 describe("duplicate protection", () => {
   it("does not create a second invoice when the response was lost after saving", async () => {
-    const repo = new OfflineRepo(memoryBackend());
+    const repo = newRepo();
     const server = fakeServer();
     server.state.session = "acct-a";
     await repo.enqueue("acct-a", draft("Dana Smith"));
@@ -97,52 +139,50 @@ describe("duplicate protection", () => {
     const first = await runSync(deps(repo, server));
     expect(first.outcome).toBe("offline"); // unknown outcome
     expect(server.rows.length).toBe(1); // saved on the server
-    expect(await repo.pendingCount("acct-a")).toBe(1); // still on the phone, marked as attempted
+    expect(await repo.pendingCount("acct-a")).toBe(1); // still on the phone
 
     const second = await runSync(deps(repo, server));
-    expect(second.alreadySaved).toBe(1);
+    expect(second.outcome).toBe("synced");
     expect(server.rows.length).toBe(1); // no duplicate
     expect(await repo.pendingCount("acct-a")).toBe(0);
   });
 
-  it("does not upload twice on a normal retry", async () => {
-    const repo = new OfflineRepo(memoryBackend());
-    const server = fakeServer();
-    server.state.session = "acct-a";
-    await repo.enqueue("acct-a", draft("Dana Smith"));
-    await runSync(deps(repo, server));
-    await runSync(deps(repo, server));
-    expect(server.rows.length).toBe(1);
-  });
-
-  it("still finds the saved invoice when the phone's clock is hours wrong", async () => {
-    const repo = new OfflineRepo(memoryBackend());
+  it("sends the same request key on every attempt", async () => {
+    const repo = newRepo();
     const server = fakeServer();
     server.state.session = "acct-a";
     await repo.enqueue("acct-a", draft("Dana Smith"));
     server.state.dropNextPostAfterSave = true;
-    await runSync(deps(repo, server, true, 5 * 3600 * 1000)); // phone five hours ahead
-    const second = await runSync(deps(repo, server, true, 5 * 3600 * 1000));
-    expect(second.alreadySaved).toBe(1);
+    await runSync(deps(repo, server));
+    await runSync(deps(repo, server));
+    expect(server.posted.length).toBe(2);
+    expect(server.posted[0]).toBeTruthy();
+    expect(server.posted[1]).toBe(server.posted[0]);
+  });
+
+  it("does not match by name, date or note: two separate invoices with the same details are both saved", async () => {
+    const repo = newRepo();
+    const server = fakeServer();
+    server.state.session = "acct-a";
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    await runSync(deps(repo, server));
+    expect(server.rows.length).toBe(2);
+    expect(await repo.pendingCount("acct-a")).toBe(0);
+  });
+
+  it("does not upload twice on a normal retry", async () => {
+    const repo = newRepo();
+    const server = fakeServer();
+    server.state.session = "acct-a";
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    await runSync(deps(repo, server));
+    await runSync(deps(repo, server));
     expect(server.rows.length).toBe(1);
   });
 
-  it("does not treat an older identical invoice as the same draft", async () => {
-    const repo = new OfflineRepo(memoryBackend());
-    const server = fakeServer();
-    server.state.session = "acct-a";
-    // An invoice with the same note was saved long ago, before this draft was attempted.
-    server.rows.push({ userId: "acct-a", original_note: "Fixed the sink for Dana Smith. 1 hour at $85.", issued_on: "2026-12-13", customer_name: "Dana Smith", created_at: Date.now() - 3 * 24 * 3600 * 1000 });
-    const item = await repo.enqueue("acct-a", draft("Dana Smith"));
-    await repo.updateItem({ ...item, attempts: 1, firstAttemptAt: new Date(Date.now() - 60_000).toISOString() });
-    const r = await runSync(deps(repo, server));
-    expect(r.alreadySaved).toBe(0);
-    expect(r.synced).toBe(1);
-    expect(server.rows.length).toBe(2);
-  });
-
   it("two runs at the same time upload a draft only once", async () => {
-    const repo = new OfflineRepo(memoryBackend());
+    const repo = newRepo();
     const server = fakeServer();
     server.state.session = "acct-a";
     await repo.enqueue("acct-a", draft("Dana Smith"));
@@ -151,7 +191,7 @@ describe("duplicate protection", () => {
   });
 
   it("keeps a draft the server refuses, marked as failed, without creating anything", async () => {
-    const repo = new OfflineRepo(memoryBackend());
+    const repo = newRepo();
     const failing = (async (url: string) => {
       if (url === "/api/offline-check") return Response.json({ userId: "acct-a" });
       return new Response("{}", { status: 500 });
@@ -167,7 +207,7 @@ describe("duplicate protection", () => {
 
 describe("offline", () => {
   it("does nothing while offline and keeps every draft", async () => {
-    const repo = new OfflineRepo(memoryBackend());
+    const repo = newRepo();
     const server = fakeServer();
     server.state.session = "acct-a";
     await repo.enqueue("acct-a", draft("Dana Smith"));

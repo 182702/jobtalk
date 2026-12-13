@@ -7,6 +7,7 @@ import { SyncStatus } from "@/components/SyncStatus";
 import { emailFor } from "@/lib/customers";
 import { notifyOfflineChanged, offlineRepo } from "@/lib/offline/idb";
 import { syncNow } from "@/lib/offline/run";
+import { keepOnlyAccount, signedInAccount } from "@/lib/offline/sync";
 import { parseOffline, type OfflineLang } from "@/lib/offline/rule-parse";
 import type { QueueItem, Settings } from "@/lib/offline/repo";
 import { detectVoiceMode, SPEECH_LANG, type VoiceMode } from "@/lib/offline/voice";
@@ -28,8 +29,21 @@ type Recognition = {
 type RecognitionCtor = (new () => Recognition) & { available?: (o: { langs: string[]; processLocally: boolean }) => Promise<string> };
 
 function getRecognition(): RecognitionCtor | null {
-  const w = window as unknown as Record<string, unknown>;
-  return (w.SpeechRecognition || w.webkitSpeechRecognition || null) as RecognitionCtor | null;
+  try {
+    const w = window as unknown as Record<string, unknown>;
+    const ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    return typeof ctor === "function" ? (ctor as RecognitionCtor) : null;
+  } catch {
+    return null;
+  }
+}
+
+function stopQuietly(r: Recognition | null) {
+  try {
+    r?.stop();
+  } catch {
+    // Already stopped or never started: nothing to do.
+  }
 }
 
 function today(): string {
@@ -56,7 +70,9 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
   // Checked after the page loads (the server has no window).
   const [micSupported, setMicSupported] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [queue, setQueue] = useState<QueueItem[]>([]);
+  // Waiting invoices whose names this screen may show: only the account signed in now.
+  // null means the names are hidden (signed out, or another account).
+  const [names, setNames] = useState<QueueItem[] | null>(null);
   const [waiting, setWaiting] = useState(0);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -64,10 +80,14 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
 
   async function refresh() {
     const repo = offlineRepo();
+    // Asks the server who is signed in. Rates and customers from any other account are removed here.
+    const account = await signedInAccount(fetch, () => navigator.onLine);
+    await keepOnlyAccount(repo, account);
     const s = await repo.getSettings();
     setSettings(s);
-    // Names are shown only while an account is set up on this phone. Signed out: count only.
-    setQueue(s ? await repo.listQueue(s.userId) : []);
+    // Offline the phone can't check, so it uses the account it last confirmed. Online, only the signed-in account.
+    const owner = account === "unknown" ? s?.userId ?? null : account ? account.userId : null;
+    setNames(owner ? await repo.listQueue(owner) : null);
     setWaiting(await repo.pendingCount());
   }
 
@@ -87,7 +107,7 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
     return () => {
       window.removeEventListener("vbp:offline-changed", onChange);
       window.removeEventListener("online", uploadWhenOnline);
-      rec.current?.stop();
+      stopQuietly(rec.current);
     };
     // Loads once for this page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,13 +116,14 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
   async function toggleMic() {
     setError("");
     setMsg("");
-    if (recording) return rec.current?.stop();
-    const SR = getRecognition();
-    if (!SR) return;
-    const mode = await detectVoiceMode(lang, SR);
-    setVoiceMode(mode);
-    const offlineAtStart = !navigator.onLine;
+    // Every step below is guarded: a browser without working speech must show a message, never crash the page.
     try {
+      if (recording) return stopQuietly(rec.current);
+      const SR = getRecognition();
+      if (!SR) return setError(T("The mic isn't available here. Type the note instead."));
+      const mode = await detectVoiceMode(lang, SR);
+      setVoiceMode(mode);
+      const offlineAtStart = !navigator.onLine;
       const r = new SR();
       r.lang = SPEECH_LANG[lang];
       r.continuous = true;
@@ -147,6 +168,7 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
       rec.current = r;
       setRecording(true);
     } catch {
+      setRecording(false);
       setError(T("The mic isn't available here. Type the note instead."));
     }
   }
@@ -154,7 +176,7 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
   function makeDraft() {
     setError("");
     setMsg("");
-    rec.current?.stop();
+    stopQuietly(rec.current);
     const text = (interim ? `${note} ${interim}` : note).trim();
     if (!text) return setError(T("Add a job note first."));
     if (!settings) return setError(T("Open VoiceBill Pro once while online first, so it can save your rates on this phone."));
@@ -191,7 +213,7 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
     if (!r) return setError(T("Couldn't reach the server. Check your connection and try again."));
     if (r.outcome === "signed-out") return setError(T("Sign in to this account to upload these invoices."));
     if (r.outcome === "offline") return setMsg(T("Still offline. Your drafts stay on this phone."));
-    if (r.synced + r.alreadySaved > 0) setMsg(T("{n} saved invoice(s) uploaded.", { n: r.synced + r.alreadySaved }));
+    if (r.synced > 0) setMsg(T("{n} saved invoice(s) uploaded.", { n: r.synced }));
     if (r.failed) setError(T("{n} draft(s) couldn't be saved. Open New invoice to fix them.", { n: r.failed }));
     await refresh();
   }
@@ -272,16 +294,21 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
       {error && <div className="err" role="alert">{error}</div>}
 
       <div style={{ marginTop: 14 }}>
-        {settings === null && waiting > 0 && (
+        {names === null && waiting > 0 && (
           <p className="small" style={{ margin: "0 0 6px" }}>
             {T("{n} invoice(s) waiting on this phone. Sign in to see them and upload them.", { n: waiting })}
           </p>
         )}
-        <b>{T("Waiting to upload")}: {settings === null ? waiting : queue.length}</b>
-        {queue.length > 0 && (
+        <b>{T("Waiting to upload")}: {names === null ? waiting : names.length}</b>
+        {names !== null && waiting > names.length && (
+          <p className="small" style={{ margin: "4px 0 0" }}>
+            {T("{n} invoice(s) from another account wait on this phone. Sign in to that account to upload them.", { n: waiting - names.length })}
+          </p>
+        )}
+        {names !== null && names.length > 0 && (
           <>
             <ul className="small" style={{ paddingLeft: 18 }}>
-              {queue.map((q) => (
+              {names.map((q) => (
                 <li key={q.id}>
                   {q.draft.customer_name || T("No customer named")} · {q.draft.issued_on} · <span className={`qs ${STATUS_TEXT[q.status]}`}>{q.status === "failed" ? T("Sync failed") : q.status === "sending" ? T("Sending…") : T("Pending sync")}</span>
                 </li>

@@ -89,6 +89,8 @@ export const draftSchema = z.object({
   language: z.enum(["en", "es"]).default("en"),
   items: z.array(lineItemSchema).min(1).max(100),
   doc_type: z.enum(["invoice", "estimate"]).default("invoice"),
+  // Offline uploads send a key made on the phone. The same key always gives the same invoice.
+  client_request_id: z.uuid().optional(),
 });
 
 export function draftToRpcPayload(draft: z.infer<typeof draftSchema>) {
@@ -106,6 +108,7 @@ export function draftToRpcPayload(draft: z.infer<typeof draftSchema>) {
       subtotal_cents: totals.subtotal_cents,
       tax_cents: totals.tax_cents,
       total_cents: totals.total_cents,
+      client_request_id: draft.client_request_id ?? null,
     },
     items,
   };

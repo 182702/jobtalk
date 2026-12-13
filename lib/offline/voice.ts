@@ -15,7 +15,9 @@ export async function detectVoiceMode(lang: OfflineLang, SR: AvailableCtor | nul
   if (!SR) return "keyboard";
   if (typeof SR.available !== "function") return "needs-internet";
   try {
-    const state = await SR.available({ langs: [SPEECH_LANG[lang]], processLocally: true });
+    // A browser that never answers must not leave the mic button stuck.
+    const timeout = new Promise<string>((resolve) => setTimeout(() => resolve("unknown"), 4000));
+    const state = await Promise.race([SR.available({ langs: [SPEECH_LANG[lang]], processLocally: true }), timeout]);
     if (state === "available") return "on-device-ready";
     if (state === "downloadable" || state === "downloading") return "on-device-download";
     if (state === "unavailable") return "on-device-unavailable";

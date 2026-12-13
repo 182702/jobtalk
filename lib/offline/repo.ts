@@ -38,6 +38,8 @@ export type ItemStatus = "pending" | "sending" | "failed";
 export type QueueItem = {
   id: string;
   owner: string;
+  /** Sent with every upload attempt. The server returns the same invoice for the same key. */
+  requestId: string;
   createdAt: string;
   draft: Draft;
   attempts: number;
@@ -146,15 +148,29 @@ export class OfflineRepo {
 
   /** Removes rates and customers from this phone. Waiting invoices are kept. */
   async clearSettings(): Promise<void> {
-    await this.backend.del("kv", "settings");
+    await withLock("vbp-settings", () => this.backend.del("kv", "settings"));
+  }
+
+  /**
+   * Keeps rates and customers only if they belong to `userId`; otherwise removes them.
+   * Passing null (no one signed in) removes them. Waiting invoices are kept.
+   * Checked and removed under the same lock as saves, so a just-saved account is never wiped.
+   */
+  async keepSettingsFor(userId: string | null): Promise<void> {
+    await withLock("vbp-settings", async () => {
+      const current = await this.getSettings();
+      if (current && current.userId !== userId) await this.backend.del("kv", "settings");
+    });
   }
 
   // ---- invoice drafts waiting to upload ----
 
   async enqueue(owner: string, draft: Draft): Promise<QueueItem> {
+    const id = randomId();
     const item: QueueItem = {
-      id: randomId(),
+      id,
       owner,
+      requestId: id,
       createdAt: new Date().toISOString(),
       draft,
       attempts: 0,

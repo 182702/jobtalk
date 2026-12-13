@@ -200,6 +200,7 @@ export const ES: Record<string, string> = {
   "{n} saved invoice(s) uploaded.": "Se subieron {n} factura(s) guardada(s).",
   "Speak": "Hablar",
   "{n} invoice(s) waiting on this phone. Sign in to see them and upload them.": "{n} factura(s) esperan en este teléfono. Inicie sesión para verlas y subirlas.",
+  "{n} invoice(s) from another account wait on this phone. Sign in to that account to upload them.": "{n} factura(s) de otra cuenta esperan en este teléfono. Inicie sesión en esa cuenta para subirlas.",
   "Tap Speak to check voice on this phone.": "Toque Hablar para revisar la voz en este teléfono.",
   "Not ready for offline": "No listo para sin internet",
   "Offline": "Sin conexión",

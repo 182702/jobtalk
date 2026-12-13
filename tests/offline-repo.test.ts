@@ -100,3 +100,34 @@ describe("sign-out privacy", () => {
     expect(await backend.get("kv", "settings")).toBeUndefined();
   });
 });
+
+describe("clearing rates and customers", () => {
+  it("keeps settings for the account that is signed in", async () => {
+    const { repo } = setup();
+    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.keepSettingsFor("acct-a");
+    expect((await repo.getSettings())?.customers).toEqual([{ name: "Dana Smith", email: "" }]);
+  });
+
+  it("removes settings for another account, and for no account, but never waiting invoices", async () => {
+    const { repo } = setup();
+    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [] });
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    await repo.keepSettingsFor("acct-b");
+    expect(await repo.getSettings()).toBeNull();
+    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [] });
+    await repo.keepSettingsFor(null);
+    expect(await repo.getSettings()).toBeNull();
+    expect(await repo.pendingCount("acct-a")).toBe(1);
+  });
+
+  it("gives every new draft its own request key", async () => {
+    const { repo } = setup();
+    const one = await repo.enqueue("acct-a", draft("Dana Smith"));
+    const two = await repo.enqueue("acct-a", draft("Dana Smith"));
+    expect(one.requestId).toBeTruthy();
+    expect(one.requestId).not.toBe(two.requestId);
+    expect(one.requestId).toBe(one.id);
+  });
+});
+
