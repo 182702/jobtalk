@@ -26,6 +26,11 @@ export function supabaseRef(url: string | undefined): string | null {
   }
 }
 
+/** Sandbox Supabase refs the owner has approved for Preview (comma list in PREVIEW_APPROVED_SUPABASE_REFS). */
+export function approvedRefs(env: Env): string[] {
+  return (env.PREVIEW_APPROVED_SUPABASE_REFS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
 function deniedRefs(env: Env): string[] {
   const extra = (env.PREVIEW_DENIED_SUPABASE_REFS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   return [...PRODUCTION_SUPABASE_REFS, ...extra];
@@ -40,11 +45,17 @@ export function previewViolations(env: Env): string[] {
     problems.push("PREVIEW_SANDBOX=1 is not set. Set it only after confirming every service in Preview scope is a sandbox.");
   }
 
+  // Allowlist first (fail closed): Preview may only use a Supabase project the owner has approved by ref.
   const ref = supabaseRef(env.NEXT_PUBLIC_SUPABASE_URL);
+  const approved = approvedRefs(env);
   if (!ref) {
     problems.push("NEXT_PUBLIC_SUPABASE_URL is missing or not a URL.");
   } else if (deniedRefs(env).includes(ref)) {
     problems.push(`NEXT_PUBLIC_SUPABASE_URL points at a production Supabase project (${ref}).`);
+  } else if (approved.length === 0) {
+    problems.push("PREVIEW_APPROVED_SUPABASE_REFS is not set. List the approved sandbox Supabase project ref(s) for Preview.");
+  } else if (!approved.includes(ref)) {
+    problems.push(`NEXT_PUBLIC_SUPABASE_URL uses project ${ref}, which is not in PREVIEW_APPROVED_SUPABASE_REFS.`);
   }
 
   if (env.SUPABASE_SERVICE_ROLE_KEY) {

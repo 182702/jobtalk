@@ -6,6 +6,7 @@ const safePreview = {
   VERCEL_ENV: "preview",
   PREVIEW_SANDBOX: "1",
   NEXT_PUBLIC_SUPABASE_URL: "https://sandbox-abc.supabase.co",
+  PREVIEW_APPROVED_SUPABASE_REFS: "sandbox-abc",
   STRIPE_SECRET_KEY: "sk_test_123",
 };
 
@@ -41,6 +42,17 @@ describe("previewViolations (fail closed)", () => {
     expect(previewViolations({ ...safePreview, RESEND_API_KEY: "re_x", PREVIEW_ALLOW_EMAIL: "1" })).toEqual([]);
     expect(previewViolations({ ...safePreview, ANTHROPIC_API_KEY: "k" }).length).toBeGreaterThan(0);
     expect(previewViolations({ ...safePreview, ANTHROPIC_API_KEY: "k", PREVIEW_ALLOW_AI: "1" })).toEqual([]);
+  });
+
+  it("refuses a Supabase project that is not explicitly approved (allowlist, fail closed)", () => {
+    expect(previewViolations({ ...safePreview, PREVIEW_APPROVED_SUPABASE_REFS: undefined }).some((m) => m.includes("PREVIEW_APPROVED_SUPABASE_REFS is not set"))).toBe(true);
+    expect(previewViolations({ ...safePreview, PREVIEW_APPROVED_SUPABASE_REFS: "someone-else" }).some((m) => m.includes("not in PREVIEW_APPROVED_SUPABASE_REFS"))).toBe(true);
+    expect(previewViolations({ ...safePreview, PREVIEW_APPROVED_SUPABASE_REFS: " , sandbox-abc , " })).toEqual([]);
+  });
+
+  it("an approved ref is still refused if it is also on the production denylist", () => {
+    const v = previewViolations({ ...safePreview, PREVIEW_DENIED_SUPABASE_REFS: "sandbox-abc" });
+    expect(v.some((m) => m.includes("production Supabase project (sandbox-abc)"))).toBe(true);
   });
 
   it("accepts a correctly configured sandbox preview", () => {
