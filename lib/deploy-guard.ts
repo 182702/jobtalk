@@ -10,7 +10,7 @@ export type Env = Record<string, string | undefined>;
  * Until it is added, the Preview boot check still refuses unsafe settings, but it cannot recognise the
  * production URL by name. PREVIEW_DENIED_SUPABASE_REFS (comma list) extends this list at runtime.
  */
-export const PRODUCTION_SUPABASE_REFS: readonly string[] = [];
+export const PRODUCTION_SUPABASE_REFS: readonly string[] = ["vkrnpqsritvagumzmjus"];
 
 export function isPreview(env: Env): boolean {
   return env.VERCEL_ENV === "preview";

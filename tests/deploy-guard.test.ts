@@ -55,6 +55,16 @@ describe("previewViolations (fail closed)", () => {
     expect(v.some((m) => m.includes("production Supabase project (sandbox-abc)"))).toBe(true);
   });
 
+  it("refuses the real production Supabase project even if someone lists it as approved", () => {
+    const v = previewViolations({
+      ...safePreview,
+      NEXT_PUBLIC_SUPABASE_URL: "https://vkrnpqsritvagumzmjus.supabase.co",
+      PREVIEW_APPROVED_SUPABASE_REFS: "vkrnpqsritvagumzmjus",
+    });
+    expect(v.length).toBeGreaterThan(0);
+    expect(v.some((m) => m.includes("production"))).toBe(true);
+  });
+
   it("accepts a correctly configured sandbox preview", () => {
     expect(previewViolations(safePreview)).toEqual([]);
   });
