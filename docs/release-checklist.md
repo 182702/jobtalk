@@ -119,3 +119,4 @@ No duplicate records were reported by the backup. P8 is complete.
 - Still open: `NEXT_PUBLIC_SUPABASE_ANON_KEY` on voicebillpro; the same three variables on voicebillpro.com; Resend, Anthropic and Stripe live keys in Preview; Ignored Build Step on both projects.
 - voicebillpro: `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Preview scope removed, Production kept (owner confirmed).
 - voicebillpro.com: `NEXT_PUBLIC_SUPABASE_URL`: Preview scope removed, Production kept (owner confirmed). Save succeeded with a warning (warning only, not blocked).
+- voicebillpro.com: `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Preview scope removed, Production kept (owner-reported as "same as the URL": saved with a warning only). Owner to confirm Production checked and Preview unchecked.
