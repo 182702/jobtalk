@@ -127,3 +127,8 @@ No duplicate records were reported by the backup. P8 is complete.
 - voicebillpro.com: URL, anon key (owner to confirm), service-role key: Preview removed, Production kept.
 - Still open: Resend, Anthropic and Stripe live keys in Preview (names only, not yet reported); Ignored Build Step on both projects (owner to confirm).
 - voicebillpro.com: `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Preview unchecked, Production checked (owner confirmed).
+
+## Preview scope check: RESEND, ANTHROPIC, STRIPE (owner-reported)
+- voicebillpro: no RESEND/ANTHROPIC/STRIPE variable has Preview checked (owner confirmed).
+- voicebillpro.com: no RESEND/ANTHROPIC/STRIPE variable has Preview checked (owner confirmed).
+- Still open: Ignored Build Step on both projects; Anthropic usage check.
