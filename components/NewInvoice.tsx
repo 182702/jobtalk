@@ -280,6 +280,9 @@ export function NewInvoice({
           {busy ? T("Working…") : T("Make invoice")}
         </button>
       </div>
+      <p className="muted small" style={{ margin: "8px 0 0" }}>
+        <Link href="/offline">{T("Work without internet")}</Link>
+      </p>
       {!micSupported && <p className="muted small">{T("Voice input isn't supported in this browser. Type the note, or use your keyboard's mic button.")}</p>}
       {error && (
         <div className="err" role="alert">

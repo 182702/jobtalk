@@ -199,6 +199,7 @@ export const ES: Record<string, string> = {
   "{n} draft(s) couldn't be saved. Open New invoice to fix them.": "No pudimos guardar {n} borrador(es). Abra Nueva factura para corregirlos.",
   "{n} saved invoice(s) uploaded.": "Se subieron {n} factura(s) guardada(s).",
   "Speak": "Hablar",
+  "Work without internet": "Trabajar sin internet",
   "Make an estimate for this job →": "Hacer un presupuesto para este trabajo →",
   "Make the invoice for this job →": "Hacer la factura de este trabajo →",
   "Message": "Mensaje",
