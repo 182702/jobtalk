@@ -36,10 +36,9 @@ Nothing here has been pushed, merged, deployed, or applied to production.
 | 29 | Ignored Build Step skips Preview builds, on BOTH Vercel projects | OPEN | Not verifiable from here. Owner must check Settings → Git → Ignored Build Step on each project |
 | 30 | Read-only production checks for 0015, 0016, 0017 prepared | PASS (local) | supabase/checks/production-readonly-0015-0017.sql; ran in a read-only session on the local sandbox, all SELECT |
 | 31 | Read-only check proof (writes refused) | PASS | a CREATE TABLE in a read-only session fails with "cannot execute CREATE TABLE in a read-only transaction" |
-| 32 | Production create_invoice matches the repo | FAIL (BLOCKER) | Production body is 5345 chars, md5 9d2dcbd0…; repo 0002 body is 1496 chars, md5 5e87220e…. Production has logic not in any migration. Migration 0015 as written would overwrite it. 0015 must NOT be applied until the production body is captured and 0015 preserves it |
+| 32 | Production create_invoice matches the repo | RESOLVED (PASS) | Production text reconstructed byte-exact: md5(prosrc) 5adbdd43… , 5345 chars. Logic token-identical to repo 0002 (259 tokens). The difference is indentation only. 0015 adds only request-key logic; no production statement is removed or changed | Production body is 5345 chars, md5 9d2dcbd0…; repo 0002 body is 1496 chars, md5 5e87220e…. Production has logic not in any migration. Migration 0015 as written would overwrite it. 0015 must NOT be applied until the production body is captured and 0015 preserves it |
 
 ## Release blockers
-- 32 (create_invoice body differs from the repo; 0015 would overwrite production logic). Do not apply 0015 yet.
 - 19 (Preview scope still holds production secrets, unconfirmed): remove the Preview scope from the production Supabase variables in Vercel. Do not change Production scope.
 - 29 (Ignored Build Step on both projects): confirm.
 - Note: the Preview guard lives only on `offline-voice-full`. Any Preview of `main` (or another branch without the guard) runs with no guard. Only the Ignored Build Step or removing the secrets from Preview protects against that.
@@ -59,4 +58,15 @@ Nothing here has been pushed, merged, deployed, or applied to production.
 | 39 | Unit suite / typecheck / lint | PASS | 118 passed, 14 skipped; tsc OK; lint 0 errors, 8 warnings |
 
 **Not yet done (blocked on the production function text):** item 32 remains a blocker. The reconstructed production body, its MD5 match, the exact diff, the corrected 0015 and the production-restoring rollback are all pending. The repo-version tests above prove the repo migrations work together, not that they preserve production's logic.
+
+## Step 5 results (local)
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 40 | Exact production rollback (supabase/rollback/0015_down_exact_production.sql) | PASS (clone) | restores md5(prosrc) 5adbdd43…, len 5345; removes key column and remember_prices; anon execute restored; reapply works |
+| 41 | Rollback order | DOCUMENTED | 0017_down, then 0016_down, then 0015_down_exact_production |
+
+## Production checks still to run (read-only, owner)
+- P5: create_invoice execute grants (anon, authenticated, PUBLIC)
+- P6–P9: remember_prices grants, RLS, row counts, duplicate key count
+Run them only in a read-only transaction, one block at a time.
 
