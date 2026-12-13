@@ -23,7 +23,7 @@ Nothing here has been pushed, merged, deployed, or applied to production.
 | 16 | HTTP and browser tests refuse non-local targets | PASS | assertLocal; localhost:3123 hard-coded |
 | 17 | Preview deploy guard: allowlist of approved sandbox refs | PASS in tests | 17/17 in deploy-guard tests, including the exact Vercel Preview config found |
 | 18 | Production Supabase denylist populated | PASS (local, commit b37bca1) | vkrnpq… is denylisted and refused even when listed as approved |
-| 19 | Vercel Preview variables contain no production secrets | FAIL | Owner reports the production Supabase URL, anon key and service-role key are enabled for Preview. Preview must stay blocked until fixed |
+| 19 | Vercel Preview variables contain no production secrets | OPEN (was FAIL) | Owner reports both outdated Preview deployments are deleted and the live site works. The production Supabase URL, anon key and service-role key were still enabled for Preview scope; deleting deployments does not change variable scope. Owner must confirm the Preview scope is removed. Not verifiable from here |
 | 20 | Production migrations 0015, 0016, 0017 applied | OPEN | requires separate owner approval |
 | 21 | Encrypted Google Drive backup verified on phone | PASS | owner reports byte-for-byte verification |
 | 22 | Real Stripe, real AI, real email tested | NOT RUN | only local mocks used |
@@ -33,9 +33,14 @@ Nothing here has been pushed, merged, deployed, or applied to production.
 | 26 | Sandbox Supabase ref for PREVIEW_APPROVED_SUPABASE_REFS | OPEN | not established; no sandbox project has been designated |
 | 27 | Build at b37bca1 | PASS | next build exit 0 |
 | 28 | Unit suite at b37bca1 | PASS | 118 passed, 14 skipped |
+| 29 | Ignored Build Step skips Preview builds, on BOTH Vercel projects | OPEN | Not verifiable from here. Owner must check Settings → Git → Ignored Build Step on each project |
+| 30 | Read-only production checks for 0015, 0016, 0017 prepared | PASS (local) | supabase/checks/production-readonly-0015-0017.sql; ran in a read-only session on the local sandbox, all SELECT |
+| 31 | Read-only check proof (writes refused) | PASS | a CREATE TABLE in a read-only session fails with "cannot execute CREATE TABLE in a read-only transaction" |
 
 ## Release blockers
-- 19 (Preview holds production secrets): fix in Vercel, or block Preview builds entirely (Ignored Build Step, $0).
+- 19 (Preview scope still holds production secrets, unconfirmed): remove the Preview scope from the production Supabase variables in Vercel. Do not change Production scope.
+- 29 (Ignored Build Step on both projects): confirm.
+- Note: the Preview guard lives only on `offline-voice-full`. Any Preview of `main` (or another branch without the guard) runs with no guard. Only the Ignored Build Step or removing the secrets from Preview protects against that.
 - 20 (migrations need owner approval).
 - 26 (no sandbox project designated, so Preview cannot be allowed to run).
 - Item 22 is a known gap. Decide whether to accept it or to test with a dedicated sandbox before release.
