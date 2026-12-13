@@ -8,9 +8,52 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(SHELL))
+      .then((c) => Promise.allSettled(SHELL.map((u) => c.add(u))))
       .then(() => self.skipWaiting()),
   );
+});
+
+// Stores the offline invoice page and every code file it needs, so it works with no signal.
+// The page sends this when the phone is online (on each app load).
+const STATIC_RE = /\/_next\/static\/[A-Za-z0-9_\-./%]+/g;
+
+async function precacheOffline() {
+  const c = await caches.open(CACHE);
+  const res = await fetch("/offline", { cache: "no-store" });
+  if (!res.ok) throw new Error("offline page " + res.status);
+  const html = await res.text();
+  await c.put("/offline", new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+  const seen = new Set(html.match(STATIC_RE) || []);
+  const list = [...seen];
+  for (let i = 0; i < list.length; i++) {
+    const url = list[i];
+    const hit = await c.match(url);
+    if (!hit) {
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) throw new Error("missing " + url);
+      await c.put(url, r);
+    }
+    if (url.endsWith(".css")) {
+      const css = await (await c.match(url)).text();
+      for (const m of css.match(STATIC_RE) || []) {
+        if (!seen.has(m)) {
+          seen.add(m);
+          list.push(m);
+        }
+      }
+    }
+  }
+  return { ok: true, files: list.length + 1 };
+}
+
+self.addEventListener("message", (event) => {
+  if (!event.data || event.data.type !== "PRECACHE_OFFLINE") return;
+  const port = event.ports && event.ports[0];
+  const job = precacheOffline().then(
+    (r) => port && port.postMessage(r),
+    (e) => port && port.postMessage({ ok: false, error: String(e) }),
+  );
+  event.waitUntil(job);
 });
 
 self.addEventListener("activate", (event) => {

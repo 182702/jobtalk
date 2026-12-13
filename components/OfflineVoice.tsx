@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { InvoiceEditor } from "@/components/InvoiceEditor";
+import { SyncStatus } from "@/components/SyncStatus";
 import { emailFor } from "@/lib/customers";
+import { notifyOfflineChanged, offlineRepo } from "@/lib/offline/idb";
+import { syncNow } from "@/lib/offline/run";
 import { parseOffline, type OfflineLang } from "@/lib/offline/rule-parse";
-import { enqueueDraft, getSnapshot, listQueue, type QueuedDraft, type Snapshot } from "@/lib/offline/store";
-import { syncQueue } from "@/lib/offline/sync";
+import type { QueueItem, Settings } from "@/lib/offline/repo";
+import { detectVoiceMode, SPEECH_LANG, type VoiceMode } from "@/lib/offline/voice";
 import type { Draft } from "@/lib/types";
 import { translator, type UiLang } from "@/lib/ui";
 
@@ -24,8 +27,6 @@ type Recognition = {
 };
 type RecognitionCtor = (new () => Recognition) & { available?: (o: { langs: string[]; processLocally: boolean }) => Promise<string> };
 
-const SPEECH_LANG: Record<OfflineLang, string> = { en: "en-US", es: "es-US" };
-
 function getRecognition(): RecognitionCtor | null {
   const w = window as unknown as Record<string, unknown>;
   return (w.SpeechRecognition || w.webkitSpeechRecognition || null) as RecognitionCtor | null;
@@ -36,75 +37,79 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+const STATUS_TEXT: Record<QueueItem["status"], "pending" | "sending" | "failed"> = { pending: "pending", sending: "sending", failed: "failed" };
+
 /**
- * The offline voice screen. No network needed: the note is read by simple rules,
- * reviewed, and saved on the phone. Drafts upload when the phone is back online.
+ * The offline voice screen. Reads the job note on the phone with simple rules and
+ * saves the reviewed invoice on the phone. Waiting invoices upload when online.
  */
 export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
   const T = translator(uiLang);
-  const [snap, setSnap] = useState<Snapshot | null | undefined>(undefined);
+  const [settings, setSettings] = useState<Settings | null | undefined>(undefined);
   const [lang, setLang] = useState<OfflineLang>(uiLang);
   const [note, setNote] = useState("");
   const [interim, setInterim] = useState("");
   const [recording, setRecording] = useState(false);
+  // Voice support is checked only when the contractor taps Speak (see toggleMic), never on page load.
+  const [voiceMode, setVoiceMode] = useState<VoiceMode | "unchecked">("unchecked");
+  const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
+  // Checked after the page loads (the server has no window).
   const [micSupported, setMicSupported] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [queue, setQueue] = useState<QueuedDraft[]>([]);
-  const [online, setOnline] = useState(true);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [waiting, setWaiting] = useState(0);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const rec = useRef<Recognition | null>(null);
 
-  async function refreshQueue(userId?: string) {
-    const all = await listQueue();
-    setQueue(userId ? all.filter((q) => q.userId === userId) : all);
+  async function refresh() {
+    const repo = offlineRepo();
+    const s = await repo.getSettings();
+    setSettings(s);
+    // Names are shown only while an account is set up on this phone. Signed out: count only.
+    setQueue(s ? await repo.listQueue(s.userId) : []);
+    setWaiting(await repo.pendingCount());
   }
 
   useEffect(() => {
-    setOnline(navigator.onLine);
     setMicSupported(!!getRecognition());
-    (async () => {
-      const s = await getSnapshot();
-      setSnap(s);
-      await refreshQueue(s?.userId);
-      if (s && navigator.onLine) {
-        const r = await syncQueue(s.userId);
-        if (r.sent) setMsg(T("{n} saved invoice(s) uploaded.", { n: r.sent }));
-        await refreshQueue(s.userId);
-      }
-    })();
-    const up = async () => {
-      setOnline(true);
-      const s = await getSnapshot();
-      if (!s) return;
-      const r = await syncQueue(s.userId);
-      if (r.sent) setMsg(T("{n} saved invoice(s) uploaded.", { n: r.sent }));
-      await refreshQueue(s.userId);
-    };
-    const down = () => setOnline(false);
-    window.addEventListener("online", up);
-    window.addEventListener("offline", down);
+    refresh();
+    offlineRepo()
+      .getStatus<{ at: string }>(`voice:${lang}`)
+      .then((v) => setVerifiedAt(v?.at ?? null))
+      .catch(() => {});
+    const onChange = () => refresh();
+    // Uploads waiting invoices now, and again whenever the connection comes back.
+    const uploadWhenOnline = () => syncNow().then(() => refresh());
+    window.addEventListener("vbp:offline-changed", onChange);
+    window.addEventListener("online", uploadWhenOnline);
+    uploadWhenOnline();
     return () => {
-      window.removeEventListener("online", up);
-      window.removeEventListener("offline", down);
+      window.removeEventListener("vbp:offline-changed", onChange);
+      window.removeEventListener("online", uploadWhenOnline);
       rec.current?.stop();
     };
-    // Load once on mount; the translator is stable for this page's language.
+    // Loads once for this page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function toggleMic() {
+  async function toggleMic() {
     setError("");
+    setMsg("");
     if (recording) return rec.current?.stop();
     const SR = getRecognition();
     if (!SR) return;
+    const mode = await detectVoiceMode(lang, SR);
+    setVoiceMode(mode);
+    const offlineAtStart = !navigator.onLine;
     try {
       const r = new SR();
       r.lang = SPEECH_LANG[lang];
       r.continuous = true;
       r.interimResults = true;
-      // On-device recognition works without a connection once the language is installed.
+      // Asks the browser to recognize on the phone. Only this can work with no signal.
       r.processLocally = true;
+      let heardFinal = false;
       r.onresult = (e) => {
         let finalText = "";
         let pending = "";
@@ -113,22 +118,36 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
           if (res.isFinal) finalText += res[0].transcript + " ";
           else pending += res[0].transcript;
         }
-        if (finalText) setNote((n) => (n + " " + finalText).trim());
+        if (finalText) {
+          heardFinal = true;
+          setNote((n) => (n + " " + finalText).trim());
+        }
         setInterim(pending);
       };
       r.onend = () => {
         setRecording(false);
         setInterim("");
+        // A result heard while the phone had no connection is the only proof that offline voice works here.
+        if (offlineAtStart && heardFinal && !navigator.onLine) {
+          offlineRepo()
+            .setStatus(`voice:${lang}`, { at: new Date().toISOString() })
+            .then(() => setVerifiedAt(new Date().toISOString()));
+        }
       };
       r.onerror = (e) => {
         setRecording(false);
-        if (e.error !== "aborted" && e.error !== "no-speech") setError(T("Voice isn't available offline on this phone. Type the note, or use your keyboard's mic."));
+        if (e.error === "aborted" || e.error === "no-speech") return;
+        setError(
+          offlineAtStart
+            ? T("Voice didn't work with no signal on this phone. Type the note, or use your keyboard's mic.")
+            : T("The mic isn't available here. Type the note instead."),
+        );
       };
       r.start();
       rec.current = r;
       setRecording(true);
     } catch {
-      setError(T("Voice isn't available offline on this phone. Type the note, or use your keyboard's mic."));
+      setError(T("The mic isn't available here. Type the note instead."));
     }
   }
 
@@ -138,37 +157,43 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
     rec.current?.stop();
     const text = (interim ? `${note} ${interim}` : note).trim();
     if (!text) return setError(T("Add a job note first."));
-    if (!snap) return setError(T("Open VoiceBill Pro once while online first, so it can save your rates on this phone."));
-    const parsed = parseOffline(text, lang, snap.hourlyRateCents);
+    if (!settings) return setError(T("Open VoiceBill Pro once while online first, so it can save your rates on this phone."));
+    const parsed = parseOffline(text, lang, settings.hourlyRateCents);
     setDraft({
       customer_name: parsed.customer_name,
-      customer_email: parsed.customer_email || emailFor(snap.customers, parsed.customer_name),
+      customer_email: parsed.customer_email || emailFor(settings.customers, parsed.customer_name),
       issued_on: today(),
       notes: parsed.notes,
       original_note: text,
-      tax_rate_bps: snap.taxRateBps,
+      tax_rate_bps: settings.taxRateBps,
       language: lang,
       items: parsed.items,
     });
   }
 
   async function saveOnPhone(d: Draft): Promise<string | void> {
-    if (!snap) return T("Open VoiceBill Pro once while online first.");
-    const ok = await enqueueDraft(snap.userId, d);
-    if (!ok) return T("This phone can't store the invoice. Connect to the internet and save it from New invoice.");
+    if (!settings) return T("Open VoiceBill Pro once while online first.");
+    const ok = await offlineRepo()
+      .enqueue(settings.userId, d)
+      .then(() => true)
+      .catch(() => false);
+    if (!ok) return T("This phone can't store the invoice. Connect to the internet and try again.");
     setDraft(null);
     setNote("");
     setMsg(T("Saved on this phone. It uploads automatically when you're back online."));
-    await refreshQueue(snap.userId);
+    notifyOfflineChanged();
+    await refresh();
   }
 
   async function uploadNow() {
-    if (!snap) return;
     setError("");
-    const r = await syncQueue(snap.userId);
-    setMsg(r.sent ? T("{n} saved invoice(s) uploaded.", { n: r.sent }) : online ? T("Nothing uploaded yet. Check your connection and try again.") : T("Still offline. Your drafts stay on this phone."));
+    const r = await syncNow();
+    if (!r) return setError(T("Couldn't reach the server. Check your connection and try again."));
+    if (r.outcome === "signed-out") return setError(T("Sign in to this account to upload these invoices."));
+    if (r.outcome === "offline") return setMsg(T("Still offline. Your drafts stay on this phone."));
+    if (r.synced + r.alreadySaved > 0) setMsg(T("{n} saved invoice(s) uploaded.", { n: r.synced + r.alreadySaved }));
     if (r.failed) setError(T("{n} draft(s) couldn't be saved. Open New invoice to fix them.", { n: r.failed }));
-    await refreshQueue(snap.userId);
+    await refresh();
   }
 
   if (draft) {
@@ -180,21 +205,32 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
         onCancel={() => setDraft(null)}
         uiLang={uiLang}
         allowEstimate={false}
-        customers={snap?.customers ?? []}
+        customers={settings?.customers ?? []}
       />
     );
   }
 
-  const speechNote = micSupported ? null : T("Voice isn't supported in this browser. Type the note, or use your keyboard's mic button.");
+  const voiceText: Record<VoiceMode | "unchecked", string> = {
+    keyboard: T("Voice isn't available here. Type the note, or use your keyboard's mic button."),
+    unchecked: T("Tap Speak to check voice on this phone."),
+    "on-device-ready": T("On-device voice is installed for this language."),
+    "on-device-download": T("On-device voice needs a one-time download. Open this page once while online to start it."),
+    "on-device-unavailable": T("On-device voice isn't available for this language on this phone. Type the note, or use your keyboard's mic."),
+    "needs-internet": T("Voice on this phone needs internet. With no signal, type the note or use your keyboard's mic."),
+  };
+  const canRecord = micSupported;
 
   return (
     <div className="card">
-      <p className="muted small" style={{ margin: "0 0 10px" }}>
-        {online ? T("You're online. Drafts upload right away.") : T("You're offline. Your invoice is saved on this phone and uploads when you're back online.")}
-      </p>
-      {snap === null && <div className="err">{T("Open VoiceBill Pro once while online first, so it can save your rates on this phone.")}</div>}
+      <SyncStatus lang={uiLang} userId={settings?.userId} />
 
-      <div className="langRow">
+      {settings === null && (
+        <div className="err" style={{ marginTop: 10 }}>
+          {T("Sign in and open VoiceBill Pro once while online, so this phone can save your rates. Invoices waiting here upload after you sign in.")}
+        </div>
+      )}
+
+      <div className="langRow" style={{ marginTop: 12 }}>
         <label htmlFor="offlineNote" style={{ margin: 0 }}>{T("Job note")}</label>
         <div className="seg" role="group" aria-label={T("Language you will talk in")}>
           <button type="button" className={lang === "en" ? "on" : ""} aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
@@ -210,7 +246,7 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
         placeholder={lang === "es" ? "Calentador de agua para Dana Smith. 3 horas a $85, calentador $450, $40 de desecho." : "Water heater for Dana Smith. 3 hours at $85, heater $450, $40 disposal fee."}
       />
       <div className="btns">
-        {micSupported && (
+        {canRecord && (
           <button type="button" className={recording ? "rec micBig" : "micBig"} onClick={toggleMic} aria-pressed={recording}>
             {recording ? T("■ Stop") : T("🎙 Speak")}
           </button>
@@ -219,21 +255,39 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
           {T("Make invoice")}
         </button>
       </div>
-      {speechNote && <p className="muted small">{speechNote}</p>}
+
+      <div className="voiceInfo small" style={{ marginTop: 10 }}>
+        <b>{T("Voice")}:</b> {voiceText[voiceMode]}
+        <div style={{ marginTop: 4 }}>
+          {verifiedAt ? (
+            <span>{T("Offline voice verified on this phone.")} <span className="muted">{new Date(verifiedAt).toLocaleDateString()}</span></span>
+          ) : (
+            <span className="muted">{T("Offline voice not verified yet. Typing and your keyboard's mic always work.")}</span>
+          )}
+        </div>
+      </div>
+
       <p className="muted small">{T("Offline, prices come only from your note and your saved hourly rate. Check every line before you save.")}</p>
-      {error && <div className="err" role="alert">{error}</div>}
       {msg && <p className="small" role="status">{msg}</p>}
+      {error && <div className="err" role="alert">{error}</div>}
 
       <div style={{ marginTop: 14 }}>
-        <b>{T("Waiting to upload")}: {queue.length}</b>
+        {settings === null && waiting > 0 && (
+          <p className="small" style={{ margin: "0 0 6px" }}>
+            {T("{n} invoice(s) waiting on this phone. Sign in to see them and upload them.", { n: waiting })}
+          </p>
+        )}
+        <b>{T("Waiting to upload")}: {settings === null ? waiting : queue.length}</b>
         {queue.length > 0 && (
           <>
             <ul className="small" style={{ paddingLeft: 18 }}>
               {queue.map((q) => (
-                <li key={q.id}>{q.draft.customer_name || T("No customer named")} · {q.draft.issued_on}</li>
+                <li key={q.id}>
+                  {q.draft.customer_name || T("No customer named")} · {q.draft.issued_on} · <span className={`qs ${STATUS_TEXT[q.status]}`}>{q.status === "failed" ? T("Sync failed") : q.status === "sending" ? T("Sending…") : T("Pending sync")}</span>
+                </li>
               ))}
             </ul>
-            <button type="button" className="btn alt small" onClick={uploadNow} disabled={!online}>{T("Upload now")}</button>
+            <button type="button" className="btn alt small" onClick={uploadNow}>{T("Upload now")}</button>
           </>
         )}
       </div>

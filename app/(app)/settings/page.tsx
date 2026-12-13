@@ -1,3 +1,4 @@
+import { SignOutForm } from "@/components/SignOutForm";
 import Link from "next/link";
 import { SavedPrices } from "@/components/SavedPrices";
 import { PasswordForm, SettingsForm } from "@/components/SettingsForm";
@@ -63,9 +64,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Link href="/start">{T("Open the setup guide again")}</Link>
       </p>
       <PasswordForm lang={lang} />
-      <form action="/auth/signout" method="post">
+      <SignOutForm lang={lang} userId={profile.id}>
         <button type="submit" className="alt" style={{ width: "100%" }}>{T("Log out")}</button>
-      </form>
+      </SignOutForm>
     </main>
   );
 }

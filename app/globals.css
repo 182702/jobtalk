@@ -481,3 +481,20 @@ body:has(.appShell[data-theme="light"]) { background: #f3f1ec; color: #101114; }
 .appShell[data-theme="light"] .tabItem { color: var(--mute); }
 .appShell[data-theme="light"] .tabItem.on { color: var(--accent2); }
 .appShell[data-theme="light"] .tabItem.on svg { filter: none; }
+
+/* Offline status indicators */
+.syncPills { display: flex; flex-wrap: wrap; gap: 6px; }
+.syncPill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; border: 1px solid var(--line); background: var(--surface2); color: var(--ink);
+}
+.syncPill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--mute); }
+.syncPill.ok::before { background: #22c55e; }
+.syncPill.off::before { background: var(--faint); }
+.syncPill.pending::before { background: var(--accent); }
+.syncPill.pending { border-color: rgba(255, 121, 0, 0.45); }
+.syncPill.fail { color: var(--danger); border-color: rgba(248, 113, 113, 0.5); }
+.syncPill.fail::before { background: var(--danger); }
+.qs.pending { color: var(--accent); }
+.qs.failed { color: var(--danger); font-weight: 700; }
+.qs.sending { color: var(--mute); }

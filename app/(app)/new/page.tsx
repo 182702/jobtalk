@@ -34,7 +34,7 @@ export default async function NewPage({ searchParams }: { searchParams: Promise<
           <Link className="btn alt small" href="/start">{T("Start the 1-minute setup")}</Link>
         </div>
       )}
-      <NewInvoice taxRateBps={profile.tax_rate_bps} usage={usage} uiLang={lang} firstTime={!count} allowEstimate={!docTypeMissing} customers={customers} initialNote={initialNote} />
+      <NewInvoice userId={profile.id} taxRateBps={profile.tax_rate_bps} usage={usage} uiLang={lang} firstTime={!count} allowEstimate={!docTypeMissing} customers={customers} initialNote={initialNote} />
       <Link className="card leadCard" href="/leads">
         <b>📋 Lead Tracker</b>
         <span className="muted small">{T("Win more jobs: track leads, follow-ups and your sales pipeline")}</span>

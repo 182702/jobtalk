@@ -76,18 +76,26 @@ export function parseOffline(note: string, lang: OfflineLang, defaultHourlyRateC
   const items: LineItem[] = [];
   const laborName = lang === "es" ? "Mano de obra" : "Labor";
 
-  for (const c of clauses(text)) {
+  const parts = clauses(text);
+  parts.forEach((c, index) => {
     const hours = findHours(c);
     if (hours !== null) {
       const rate = findMoneyCents(c) ?? Math.max(0, defaultHourlyRateCents);
       items.push({ description: laborName, quantity: Math.round(hours * 100) / 100, rate_cents: rate });
-      continue;
+      return;
     }
     const cents = findMoneyCents(c);
-    if (cents === null) continue; // a sentence with no price or hours: not a line item
-    const desc = cleanDescription(c) || (lang === "es" ? "Cargo" : "Item");
-    items.push({ description: desc.slice(0, 500), quantity: 1, rate_cents: cents });
-  }
+    if (cents !== null) {
+      const desc = cleanDescription(c) || (lang === "es" ? "Cargo" : "Item");
+      items.push({ description: desc.slice(0, 500), quantity: 1, rate_cents: cents });
+      return;
+    }
+    // No price: kept as a $0 line so it shows in red for the contractor to fill in.
+    // The opening sentence that only names the job and customer is not a line.
+    if (index === 0 && nameMatch) return;
+    const desc = cleanDescription(c);
+    if (desc.length >= 3) items.push({ description: desc.slice(0, 500), quantity: 1, rate_cents: 0 });
+  });
 
   return {
     customer_name: nameMatch ? nameMatch[1].trim().slice(0, 200) : "",

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AppNav } from "@/components/AppNav";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { OfflineSync } from "@/components/OfflineSync";
+import { SignOutForm } from "@/components/SignOutForm";
 import { Icon } from "@/components/Icon";
 import { LangSwitch } from "@/components/LangSwitch";
 import { cookies } from "next/headers";
@@ -37,11 +38,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {user ? (
               <>
                 <LangSwitch lang={lang} />
-                <form action="/auth/signout" method="post" className="navOut">
+                <SignOutForm lang={lang} userId={user.id} className="navOut">
                   <button type="submit" className="iconBtn" aria-label={T("Log out")} title={T("Log out")}>
                     <Icon name="logout" size={20} />
                   </button>
-                </form>
+                </SignOutForm>
               </>
             ) : (
               <>

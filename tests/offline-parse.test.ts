@@ -27,9 +27,20 @@ describe("offline parser", () => {
     expect(r.items).toEqual([{ description: "Labor", quantity: 2, rate_cents: 7500 }]);
   });
 
-  it("never invents a price: an item with no $ amount is not added", () => {
-    const r = parseOffline("Fixed the faucet for Ana Ruiz", "en", 8500);
+  it("never invents a price: an item with no $ amount is kept at $0 for the contractor to fill in", () => {
+    const r = parseOffline("Fixed the faucet for Ana Ruiz. Faucet cartridge.", "en", 8500);
+    expect(r.customer_name).toBe("Ana Ruiz");
+    expect(r.items).toEqual([{ description: "Faucet cartridge", quantity: 1, rate_cents: 0 }]);
+  });
+
+  it("the opening sentence that names the job and customer is not a line item", () => {
+    const r = parseOffline("Replaced water heater for Dana Smith.", "en", 8500);
     expect(r.items).toEqual([]);
+  });
+
+  it("Spanish: an unpriced item stays as a $0 line", () => {
+    const r = parseOffline("Cambié el calentador para Dana Smith. Válvula de presión.", "es", 8500);
+    expect(r.items).toEqual([{ description: "Válvula de presión", quantity: 1, rate_cents: 0 }]);
   });
 
   it("handles halves and word numbers", () => {

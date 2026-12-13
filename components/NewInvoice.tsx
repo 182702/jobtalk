@@ -9,7 +9,8 @@ import type { Draft } from "@/lib/types";
 import { emailFor, type Customer } from "@/lib/customers";
 import { translator, type UiLang } from "@/lib/ui";
 import { parseOffline } from "@/lib/offline/rule-parse";
-import { enqueueDraft, getSnapshot, saveSnapshot } from "@/lib/offline/store";
+import { notifyOfflineChanged, offlineRepo } from "@/lib/offline/idb";
+import { SyncStatus } from "@/components/SyncStatus";
 
 // Minimal typing for the browser Speech Recognition API (not in lib.dom).
 type Recognition = {
@@ -50,6 +51,7 @@ export function NewInvoice({
   allowEstimate = false,
   customers = [],
   initialNote = "",
+  userId = "",
 }: {
   taxRateBps: number;
   usage: { plan: "free" | "solo"; used: number; limit: number };
@@ -59,6 +61,8 @@ export function NewInvoice({
   customers?: Customer[];
   /** Starts the note box with text, e.g. a lead's name and job from Lead Tracker. */
   initialNote?: string;
+  /** The signed-in account. Offline drafts are saved to this account only. */
+  userId?: string;
 }) {
   const T = translator(uiLang);
   const router = useRouter();
@@ -76,12 +80,17 @@ export function NewInvoice({
   const rec = useRef<Recognition | null>(null);
 
   useEffect(() => setMicSupported(!!getRecognition()), []);
-  // Keep the customer list on this phone so offline drafts can fill in saved emails.
+  // Keep this account's customer list on the phone so offline drafts can use saved emails.
   useEffect(() => {
-    getSnapshot().then((snap) => {
-      if (snap) saveSnapshot({ customers });
-    });
-  }, [customers]);
+    if (!userId) return;
+    const repo = offlineRepo();
+    repo
+      .getSettings()
+      .then((snap) => {
+        if (snap && snap.userId === userId) repo.saveSettings({ userId, customers });
+      })
+      .catch(() => {});
+  }, [customers, userId]);
   // Remember the contractor's voice language; first time, follow the menu language.
   useEffect(() => {
     let saved: string | null = null;
@@ -153,8 +162,8 @@ export function NewInvoice({
     } catch {
       // No connection: read the note on this phone and let the contractor check it.
       setBusy(false);
-      const snap = await getSnapshot();
-      if (!snap) return setError(T("Couldn't reach the server. Open VoiceBill Pro once while online first, so it can work offline."));
+      const snap = await offlineRepo().getSettings().catch(() => null);
+      if (!snap || snap.userId !== userId) return setError(T("Couldn't reach the server. Open VoiceBill Pro once while online first, so it can work offline."));
       const parsed = parseOffline(text, lang, snap.hourlyRateCents);
       setOfflineDraft(true);
       setDraft({
@@ -199,10 +208,12 @@ export function NewInvoice({
   async function save(d: Draft) {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       // No connection: keep the invoice on this phone; it uploads when back online.
-      const snap = await getSnapshot();
-      if (!snap) return T("Couldn't save the invoice. Connect to the internet and try again.");
-      const ok = await enqueueDraft(snap.userId, d);
+      const ok = await offlineRepo()
+        .enqueue(userId, d)
+        .then(() => true)
+        .catch(() => false);
       if (!ok) return T("This phone can't store the invoice. Connect to the internet and try again.");
+      notifyOfflineChanged();
       router.push("/offline");
       return;
     }
@@ -231,6 +242,7 @@ export function NewInvoice({
 
   return (
     <div className="card">
+      <SyncStatus lang={uiLang} userId={userId} />
       {firstTime && (
         <div className="hint">
           <b>{T("How it works")}</b>
