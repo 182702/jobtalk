@@ -22,12 +22,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const T = translator(lang);
   const locale = lang === "es" ? "es-US" : "en-US";
 
-  const { data } = await supabase
-    .from("invoices")
-    .select("id, customer_name, customer_email, issued_on, status, total_cents, doc_type, paid_at, invoice_payments(amount_cents, paid_on)")
-    .order("issued_on", { ascending: false })
-    .limit(1000);
-  const invoices = (data ?? []) as unknown as DashInvoice[];
+  // Payments need the 0011 migration. Without it, fall back to invoices alone (no payments yet).
+  const base = "id, customer_name, customer_email, issued_on, status, total_cents, doc_type, paid_at";
+  const q1 = () => supabase.from("invoices").select(`${base}, invoice_payments(amount_cents, paid_on)`).order("issued_on", { ascending: false }).limit(1000);
+  const q2 = () => supabase.from("invoices").select(base).order("issued_on", { ascending: false }).limit(1000);
+  let res: { data: unknown; error: unknown } = await q1();
+  if (res.error) res = await q2();
+  const invoices = (res.data ?? []) as DashInvoice[];
   const all = summarizeCustomers(invoices);
   const term = (q ?? "").trim().toLowerCase();
   const list = term ? all.filter((c) => c.name.toLowerCase().includes(term) || c.email.toLowerCase().includes(term)) : all;
