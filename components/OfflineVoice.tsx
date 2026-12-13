@@ -7,7 +7,8 @@ import { SyncStatus } from "@/components/SyncStatus";
 import { emailFor } from "@/lib/customers";
 import { notifyOfflineChanged, offlineRepo } from "@/lib/offline/idb";
 import { syncNow } from "@/lib/offline/run";
-import { keepOnlyAccount, signedInAccount } from "@/lib/offline/sync";
+import { keepOnlyAccount, recordConfirmation, signedInAccount } from "@/lib/offline/sync";
+import { isTrusted, type Confirmation } from "@/lib/offline/trust";
 import { parseOffline, type OfflineLang } from "@/lib/offline/rule-parse";
 import type { QueueItem, Settings } from "@/lib/offline/repo";
 import { detectVoiceMode, SPEECH_LANG, type VoiceMode } from "@/lib/offline/voice";
@@ -74,6 +75,8 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
   // null means the names are hidden (signed out, or another account).
   const [names, setNames] = useState<QueueItem[] | null>(null);
   const [waiting, setWaiting] = useState(0);
+  // False when this phone's offline sign-in is too old to trust: names and customers are hidden.
+  const [trusted, setTrusted] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const rec = useRef<Recognition | null>(null);
@@ -86,8 +89,12 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
     const s = await repo.getSettings();
     setSettings(s);
     // Offline the phone can't check, so it uses the account it last confirmed. Online, only the signed-in account.
+    await recordConfirmation(repo, account, Date.now());
+    const confirmed = (await repo.getStatus<Confirmation>("confirmed")) ?? null;
     const owner = account === "unknown" ? s?.userId ?? null : account ? account.userId : null;
-    setNames(owner ? await repo.listQueue(owner) : null);
+    const canShow = account === "unknown" ? !!owner && isTrusted(confirmed, owner, Date.now()) : !!owner;
+    setTrusted(canShow);
+    setNames(owner && canShow ? await repo.listQueue(owner) : null);
     setWaiting(await repo.pendingCount());
   }
 
@@ -227,7 +234,7 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
         onCancel={() => setDraft(null)}
         uiLang={uiLang}
         allowEstimate={false}
-        customers={settings?.customers ?? []}
+        customers={trusted ? settings?.customers ?? [] : []}
       />
     );
   }
@@ -294,6 +301,11 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
       {error && <div className="err" role="alert">{error}</div>}
 
       <div style={{ marginTop: 14 }}>
+        {settings && !trusted && (
+          <p className="small" style={{ margin: "0 0 6px" }}>
+            {T("This phone hasn't checked your sign-in for a while. Customer names are hidden until you're online again. Your invoices are safe.")}
+          </p>
+        )}
         {names === null && waiting > 0 && (
           <p className="small" style={{ margin: "0 0 6px" }}>
             {T("{n} invoice(s) waiting on this phone. Sign in to see them and upload them.", { n: waiting })}

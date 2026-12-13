@@ -43,6 +43,13 @@ export async function signedInAccount(f: typeof fetch, online: () => boolean): P
 }
 
 /** Keeps this phone's rates and customers only for `account`. Waiting invoices are untouched. */
+/** Remembers when the server last confirmed this account. Offline trust is based on it. */
+export async function recordConfirmation(repo: OfflineRepo, account: Account, now: number): Promise<void> {
+  if (account && account !== "unknown") {
+    await repo.setStatus("confirmed", { userId: account.userId, at: new Date(now).toISOString() });
+  }
+}
+
 export async function keepOnlyAccount(repo: OfflineRepo, account: Account): Promise<void> {
   if (account === "unknown") return;
   await repo.keepSettingsFor(account ? account.userId : null);
@@ -68,6 +75,7 @@ async function runSyncOnce(deps: SyncDeps): Promise<SyncResult> {
   if (!account) {
     return { outcome: "signed-out", synced: 0, failed: 0, left: await repo.pendingCount() };
   }
+  await recordConfirmation(repo, account, now());
 
   const mine: QueueItem[] = await repo.listQueue(account.userId);
   let synced = 0;
