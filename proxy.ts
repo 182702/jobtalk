@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Pages that need a signed-in user.
-const PROTECTED = ["/start", "/new", "/invoices", "/leads", "/settings", "/billing", "/admin"];
+const PROTECTED = ["/start", "/new", "/invoices", "/leads", "/customers", "/settings", "/billing", "/admin"];
 
 // Signed-in visitors skip the log-in and sign-up pages.
 const GUEST_ONLY = ["/login", "/signup"];

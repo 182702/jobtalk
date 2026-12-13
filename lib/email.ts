@@ -1,13 +1,14 @@
 import "server-only";
 import { Resend } from "resend";
 import { requireEnv } from "@/lib/env";
+import { previewEmailsDisabled } from "@/lib/preview-flags";
 
 /**
  * Preview safety switch: with PREVIEW_DISABLE_EMAIL=1 nothing is sent to anyone.
  * Emails are logged instead, so previews and tests can never reach real customers.
  */
 export function emailsDisabled(): boolean {
-  return process.env.PREVIEW_DISABLE_EMAIL === "1";
+  return previewEmailsDisabled(process.env);
 }
 
 type SendResult = { data: { id: string } | null; error: null };
