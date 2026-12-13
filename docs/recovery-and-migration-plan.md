@@ -40,6 +40,12 @@ Purpose: prove that the backup can actually be read and loaded, before anyone re
 - **Success criteria:** row counts match each JSON file; invoice totals and next_invoice_number are unchanged; no duplicate invoice numbers per user.
 - **Status:** not yet run. This is the recommended next step, and it costs nothing.
 
+### Rehearsal finding (local, synthetic data)
+- Inserting into `auth.users` fires trigger `on_auth_user_created` (migration 0001, function `handle_new_user`). It automatically inserts a `profiles` row and a `subscriptions` row for the new user, with default values.
+- A restore that inserts `auth.users` first, then `profiles`, fails with a duplicate primary key on `profiles`. The first attempt rolled back cleanly and left the target empty.
+- A real recovery must either disable that trigger for the restore session, or restore profiles and subscriptions with upsert, so the exported values replace the defaults. It must not leave default subscription rows in place.
+- Status: fix not yet applied or tested. Requires owner approval for a revised rehearsal run.
+
 ## 4. Migration plan: migration 0015 only (0011 excluded)
 
 Decision recorded: keep 0011 absent; apply only 0015.
