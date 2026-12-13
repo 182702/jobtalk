@@ -84,7 +84,7 @@ p.sub { margin: 0 0 18px; color: var(--mute); }
 /* Bottom tab bar on phones */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-  display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end;
   height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
   padding: 0 6px env(safe-area-inset-bottom, 0px);
   background: var(--chrome2); border-top: 1px solid var(--line);
@@ -97,9 +97,9 @@ p.sub { margin: 0 0 18px; color: var(--mute); }
 }
 .tabItem.on { color: var(--accent); }
 .tabItem.on svg { filter: drop-shadow(0 0 8px rgba(255, 121, 0, 0.35)); }
-.tabMic { color: var(--ink); justify-content: flex-end; padding-bottom: 8px; }
+.tabMic { color: var(--ink); justify-content: flex-end; padding-bottom: 12px; }
 .tabMicBtn {
-  width: 60px; height: 60px; margin-top: -26px; border-radius: 50%; display: grid; place-items: center;
+  width: 70px; height: 70px; margin-top: -36px; border-radius: 50%; display: grid; place-items: center;
   background: var(--accent); color: var(--onacc);
   box-shadow: 0 0 0 5px var(--bg), 0 10px 24px rgba(255, 121, 0, 0.4);
   transition: transform 0.15s ease, background 0.15s ease;
@@ -112,7 +112,7 @@ p.sub { margin: 0 0 18px; color: var(--mute); }
   .tabItem, .tabMic { flex-direction: row; height: 42px; padding: 0 14px; border-radius: 10px; font-size: 15px; gap: 8px; }
   .tabItem:hover { background: var(--surface2); color: var(--ink); }
   .tabItem.on { background: var(--accent-soft); }
-  .tabMic { order: 9; padding: 0 16px; margin-left: 6px; background: var(--accent); color: var(--onacc); }
+  .tabMic { padding: 0 16px; margin-left: 6px; background: var(--accent); color: var(--onacc); }
   .tabMic span:last-child, .tabMic.on span:last-child { color: var(--onacc); }
   .tabMicBtn { width: auto; height: auto; margin: 0; background: none; box-shadow: none; color: inherit; }
   .tabMicBtn svg { width: 20px; height: 20px; }
@@ -121,6 +121,7 @@ p.sub { margin: 0 0 18px; color: var(--mute); }
 @media (max-width: 440px) { .topbar .in.authed .logoText { display: none; } }
 @media (max-width: 859px) { .topbar .in.authed .logoText { display: inline; } }
 @media (max-width: 359px) { .topbar .in.authed .logoText { display: none; } }
+@media (max-width: 359px) { .tabItem, .tabMic { font-size: 11px; letter-spacing: 0; } .tabMicBtn { width: 64px; height: 64px; margin-top: -34px; } .tabMicBtn svg { width: 26px; height: 26px; } }
 
 /* ---------- Cards, lists, stats ---------- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }

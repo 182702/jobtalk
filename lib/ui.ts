@@ -174,6 +174,7 @@ export const ES: Record<string, string> = {
   "Lead Tracker is almost ready. Check back soon.": "Lead Tracker está casi listo. Vuelva pronto.",
   "Lead not found.": "No se encontró.",
   "Leads": "Prospectos",
+  "Speak": "Hablar",
   "Make an estimate for this job →": "Hacer un presupuesto para este trabajo →",
   "Make the invoice for this job →": "Hacer la factura de este trabajo →",
   "Message": "Mensaje",
