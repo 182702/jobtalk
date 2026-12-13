@@ -261,3 +261,56 @@ describe.skipIf(!enabled)("POST /api/invoices request keys (HTTP, synthetic acco
 });
 // H13 (rollback behaviour) is not in this file: it was run as a DB-level check on the rt_d
 // rehearsal copy. Running it here would change the sandbox schema.
+
+async function priceRows(acct: Acct) {
+  const res = await fetch(`${SUPA}/rest/v1/price_list?select=name_key,rate_cents`, {
+    headers: { apikey: ANON, Authorization: `Bearer ${acct.token}` },
+  });
+  return (await res.json()) as { name_key: string; rate_cents: number }[];
+}
+
+async function lineRates(acct: Acct, invoiceId: string) {
+  const res = await fetch(`${SUPA}/rest/v1/line_items?select=description,rate_cents&invoice_id=eq.${invoiceId}`, {
+    headers: { apikey: ANON, Authorization: `Bearer ${acct.token}` },
+  });
+  return (await res.json()) as { description: string; rate_cents: number }[];
+}
+
+describe.skipIf(!enabled)("price list under concurrent saves (HTTP, synthetic accounts)", () => {
+  let C: Acct;
+  beforeAll(async () => {
+    C = await makeAccount();
+  }, 60_000);
+
+  it("R1: concurrent invoices sharing item names in different orders all save and remember every price", async () => {
+    const names = ["Shutoff valve", "Wax ring", "Supply line", "Flange", "Angle stop"];
+    for (let round = 0; round < 3; round++) {
+      const batch = Array.from({ length: 8 }, (_, i) => {
+        const order = [...names].sort(() => Math.random() - 0.5);
+        const rate = 1000 + (round * 8 + i) * 100;
+        return draft({ customer_name: `R1 ${round}-${i}`, items: order.map((d) => ({ description: d, quantity: 1, rate_cents: rate })) });
+      });
+      const results = await Promise.all(batch.map((b) => post(C, b)));
+      expect(results.every((r) => r.status === 200)).toBe(true);
+    }
+    const rows = await priceRows(C);
+    for (const n of names) expect(rows.some((r) => r.name_key === n.toLowerCase())).toBe(true);
+  }, 60_000);
+
+  it("R2: parallel same-key requests with different rates do not overwrite the remembered price", async () => {
+    for (let round = 0; round < 3; round++) {
+      const key = randomUUID();
+      const item = `keyed item ${round}`;
+      const results = await Promise.all(
+        Array.from({ length: 8 }, (_, i) =>
+          post(C, draft({ customer_name: `R2 ${round}`, items: [{ description: item, quantity: 1, rate_cents: 2000 + i * 500 }] }, key)),
+        ),
+      );
+      const ids = new Set(results.map((r) => r.json.id));
+      expect(ids.size).toBe(1);
+      const [line] = await lineRates(C, [...ids][0]!);
+      const remembered = (await priceRows(C)).find((r) => r.name_key === item);
+      expect(remembered?.rate_cents).toBe(line.rate_cents);
+    }
+  }, 60_000);
+});
