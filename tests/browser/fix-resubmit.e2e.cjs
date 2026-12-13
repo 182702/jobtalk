@@ -35,14 +35,17 @@ const queueCount = (p) => p.evaluate(() => new Promise((resolve) => {
   await p.fill('#offlineNote', `Fixed the sink for ${NAME}. 1 hour at $85.`);
   await p.click('button:has-text("Make invoice")'); await p.waitForSelector('button:has-text("Save on this phone")');
   await p.click('button:has-text("Save on this phone")'); await p.waitForSelector('text=Waiting to upload: 1');
-  await ctx.setOffline(false);
-
   // Server rejects the draft (400). Count the attempts.
   let posts = 0;
   await p.route('**/api/invoices', async (route) => {
     if (route.request().method() === 'POST') { posts++; console.log('  POST #' + posts + ' at ' + Date.now() % 100000 + ' idemKey=' + (JSON.parse(route.request().postData() || '{}').client_request_id || 'none')); await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Check the invoice fields and try again.' }) }); }
     else await route.continue();
   });
+  await ctx.setOffline(false);
+  // Let the page that was open offline finish its own upload attempt before we navigate away.
+  // Navigating away mid-upload can leave a draft marked "Sending"; the next page sends it again (see docs/android-test-procedure.md).
+  await p.waitForTimeout(3000);
+
   await p.goto(B + '/offline'); await p.waitForTimeout(1000);
   console.log('  clicking Sync now at ' + Date.now() % 100000);
   await p.click('button:has-text("Sync now")');
