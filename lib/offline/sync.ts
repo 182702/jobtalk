@@ -23,8 +23,15 @@ export type SyncResult = {
   outcome: "signed-out" | "offline" | "idle" | "synced" | "failed";
   synced: number;
   failed: number;
+  /** Drafts the server rejected as invalid. They wait for the user to fix them. */
+  invalid: number;
   left: number;
 };
+
+/** Responses that mean the draft itself is wrong. Retrying the same draft can't succeed. */
+export function isPermanentRejection(status: number): boolean {
+  return status === 400 || status === 422;
+}
 
 /** The signed-in account, "unknown" when the phone can't reach the server, or null when no one is signed in. */
 export type Account = { userId: string } | null | "unknown";
@@ -66,20 +73,22 @@ export function runSync(deps: SyncDeps): Promise<SyncResult> {
 
 async function runSyncOnce(deps: SyncDeps): Promise<SyncResult> {
   const { repo, fetch: f, online, now } = deps;
-  const offline = async (): Promise<SyncResult> => ({ outcome: "offline", synced: 0, failed: 0, left: await repo.pendingCount() });
+  const offline = async (): Promise<SyncResult> => ({ outcome: "offline", synced: 0, failed: 0, invalid: 0, left: await repo.pendingCount() });
 
   if (!online()) return offline();
   const account = await signedInAccount(f, online);
   if (account === "unknown") return offline();
   await keepOnlyAccount(repo, account);
   if (!account) {
-    return { outcome: "signed-out", synced: 0, failed: 0, left: await repo.pendingCount() };
+    return { outcome: "signed-out", synced: 0, failed: 0, invalid: 0, left: await repo.pendingCount() };
   }
   await recordConfirmation(repo, account, now());
 
-  const mine: QueueItem[] = await repo.listQueue(account.userId);
+  // Invalid drafts are never retried automatically. They wait for the user to fix them.
+  const mine: QueueItem[] = (await repo.listQueue(account.userId)).filter((i) => i.status !== "invalid");
   let synced = 0;
   let failed = 0;
+  let invalid = 0;
   let connectionLost = false;
 
   for (const item of mine) {
@@ -104,7 +113,13 @@ async function runSyncOnce(deps: SyncDeps): Promise<SyncResult> {
     if (res.status === 401) {
       await repo.updateItem({ ...sending, status: "pending" });
       await keepOnlyAccount(repo, null);
-      return { outcome: "signed-out", synced, failed, left: await repo.pendingCount() };
+      return { outcome: "signed-out", synced, failed, invalid, left: await repo.pendingCount() };
+    }
+    if (isPermanentRejection(res.status)) {
+      // The server says this draft is wrong. Keep it and stop retrying it.
+      invalid++;
+      await repo.updateItem({ ...sending, status: "invalid", lastError: String(res.status) });
+      continue;
     }
     if (!res.ok) {
       failed++;
@@ -117,7 +132,13 @@ async function runSyncOnce(deps: SyncDeps): Promise<SyncResult> {
 
   const left = await repo.pendingCount(account.userId);
   const outcome: SyncResult["outcome"] =
-    connectionLost && synced === 0 && left > 0 ? "offline" : failed > 0 ? "failed" : synced > 0 ? "synced" : "idle";
-  await repo.setStatus("lastSync", { at: new Date(now()).toISOString(), outcome, synced, failed, left });
-  return { outcome, synced, failed, left };
+    connectionLost && synced === 0 && left > 0
+      ? "offline"
+      : failed > 0 || invalid > 0
+        ? "failed"
+        : synced > 0
+          ? "synced"
+          : "idle";
+  await repo.setStatus("lastSync", { at: new Date(now()).toISOString(), outcome, synced, failed, invalid, left });
+  return { outcome, synced, failed, invalid, left };
 }

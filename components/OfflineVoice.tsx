@@ -52,7 +52,7 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-const STATUS_TEXT: Record<QueueItem["status"], "pending" | "sending" | "failed"> = { pending: "pending", sending: "sending", failed: "failed" };
+const STATUS_TEXT: Record<QueueItem["status"], "pending" | "sending" | "failed"> = { pending: "pending", sending: "sending", failed: "failed", invalid: "failed" };
 
 /**
  * The offline voice screen. Reads the job note on the phone with simple rules and
@@ -322,7 +322,10 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
             <ul className="small" style={{ paddingLeft: 18 }}>
               {names.map((q) => (
                 <li key={q.id}>
-                  {q.draft.customer_name || T("No customer named")} · {q.draft.issued_on} · <span className={`qs ${STATUS_TEXT[q.status]}`}>{q.status === "failed" ? T("Sync failed") : q.status === "sending" ? T("Sending…") : T("Pending sync")}</span>
+                  {q.draft.customer_name || T("No customer named")} · {q.draft.issued_on} · <span className={`qs ${STATUS_TEXT[q.status]}`}>{q.status === "invalid" ? T("Needs a fix") : q.status === "failed" ? T("Sync failed") : q.status === "sending" ? T("Sending…") : T("Pending sync")}</span>
+                  {q.status === "invalid" && (
+                    <> {" "}<Link href={`/offline/fix/${q.id}`} className="btn alt small">{T("Fix and resubmit")}</Link></>
+                  )}
                 </li>
               ))}
             </ul>

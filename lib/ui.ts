@@ -538,4 +538,13 @@ export const ES: Record<string, string> = {
   "Check the amount and try again.": "Revise la cantidad e intente de nuevo.",
   "Turn the estimate into an invoice first.": "Primero convierta el presupuesto en factura.",
   "Couldn't save the payment. Try again.": "No se pudo guardar el pago. Intente de nuevo.",
+  "Back to offline invoices": "Volver a facturas sin internet",
+  "Loading…": "Cargando…",
+  "This invoice is no longer waiting to be fixed.": "Esta factura ya no espera para corregirse.",
+  "Connect to the internet and sign in to the account that made this invoice, then fix it here.": "Conéctese a internet e inicie sesión en la cuenta que hizo esta factura, y corríjala aquí.",
+  "This invoice belongs to another account. Sign in to that account to fix it.": "Esta factura es de otra cuenta. Inicie sesión en esa cuenta para corregirla.",
+  "The server couldn't accept this invoice. Check each field, then save again. Your other invoices are not affected.": "El servidor no pudo aceptar esta factura. Revise cada campo y guarde otra vez. Sus otras facturas no se ven afectadas.",
+  "Save and upload": "Guardar y subir",
+  "Fix and resubmit": "Corregir y volver a enviar",
+  "Needs a fix": "Necesita corrección",
 };

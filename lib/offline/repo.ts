@@ -32,7 +32,13 @@ export type Settings = {
   savedAt: string;
 };
 
-export type ItemStatus = "pending" | "sending" | "failed";
+/**
+ * pending: waiting to upload. sending: an upload is in progress (or was cut off).
+ * failed: the server had a temporary problem; it is retried automatically.
+ * invalid: the server rejected the draft as wrong; it is NOT retried automatically.
+ *          The user corrects it and resubmits it as a new draft.
+ */
+export type ItemStatus = "pending" | "sending" | "failed" | "invalid";
 
 /** An invoice draft waiting to upload. `owner` is the account that made it. */
 export type QueueItem = {

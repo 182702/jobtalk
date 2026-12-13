@@ -10,6 +10,8 @@ import { emailFor, type Customer } from "@/lib/customers";
 import { translator, type UiLang } from "@/lib/ui";
 import { parseOffline } from "@/lib/offline/rule-parse";
 import { notifyOfflineChanged, offlineRepo } from "@/lib/offline/idb";
+import { clearOnlineSave, keyForOnlineSave } from "@/lib/offline/save-attempt";
+import { newRequestKey } from "@/lib/request-key";
 import { SyncStatus } from "@/components/SyncStatus";
 
 // Minimal typing for the browser Speech Recognition API (not in lib.dom).
@@ -217,14 +219,27 @@ export function NewInvoice({
       router.push("/offline");
       return;
     }
+    // The same account saving the same draft sends the same key, even after a failed attempt or
+    // an app restart. The server then returns the invoice it already saved instead of a copy.
+    const store = offlineRepo();
+    const key = await keyForOnlineSave(store, userId, d).catch(() => newRequestKey());
     let res: Response;
     try {
-      res = await fetch("/api/invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
+      res = await fetch("/api/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...d, client_request_id: key }),
+      });
     } catch {
+      // Outcome unknown: keep the key so the next save reuses it.
       return T("Couldn't reach the server. Check your connection and try again.");
     }
     const data = await res.json().catch(() => ({}));
+    // A rejected draft saved nothing, so the next save may use a new key.
+    if (res.status === 400) await clearOnlineSave(store).catch(() => undefined);
     if (!res.ok) return data.error || T("Couldn't save the invoice.");
+    // Saved: the key is no longer needed.
+    await clearOnlineSave(store).catch(() => undefined);
     router.push(`/invoices/${data.id}`);
     router.refresh();
   }
