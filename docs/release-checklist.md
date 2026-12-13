@@ -70,3 +70,23 @@ Nothing here has been pushed, merged, deployed, or applied to production.
 - P6–P9: remember_prices grants, RLS, row counts, duplicate key count
 Run them only in a read-only transaction, one block at a time.
 
+## Production read-only results (owner-run, combined query P5–P9)
+| # | Check | Expected | Actual | Result |
+|---|---|---|---|---|
+| 42 | P5 create_invoice exists | true | true | PASS |
+| 43 | P5 anon can execute | false (0001 revoked it) | false | PASS. 0017 is defence in depth, not a fix |
+| 44 | P5 authenticated can execute | true | true | PASS |
+| 45 | P5 PUBLIC can execute | false | false | PASS |
+| 46 | P6 remember_prices exists | false (0016 not applied) | false | PASS |
+| 47 | P6 anon / authenticated | absent | absent | PASS |
+| 48 | P7 RLS invoices, line_items, profiles, price_list | true | true (all four) | PASS |
+| 49 | P8 row counts | compare with backup | invoices 4, line_items 12, profiles 17, price_list 12 | OPEN: no backup count was provided for comparison |
+| 50 | P9 request keys / duplicates | 0 / 0 | 0 / 0 | PASS |
+
+**Production matches the repo baseline for all checks that have an expected value, except P8, which needs the backup counts.**
+Production is the pre-0015, pre-0016 state. Nothing has been applied.
+
+## Backup comparison (open)
+Send the `rows=` lines from the most recent backup's SUMMARY.txt (one per table). The counts only, no data.
+Alternatively, run the read-only backup script again now and send the counts. This gives a current baseline just before any migration.
+
