@@ -21,16 +21,21 @@ Nothing here has been pushed, merged, deployed, or applied to production.
 | 14 | Lockfile sources | PASS | registry.npmjs.org only |
 | 15 | Unit suite cannot reach external APIs (bogus keys, dead proxy) | PASS | 116 passed |
 | 16 | HTTP and browser tests refuse non-local targets | PASS | assertLocal; localhost:3123 hard-coded |
-| 17 | Preview deploy guard: allowlist of approved sandbox refs | PASS in tests | 15/15 in deploy-guard tests |
-| 18 | Production Supabase denylist populated | FAIL | PRODUCTION_SUPABASE_REFS is empty; owner must supply the production ref |
-| 19 | Vercel Preview variables contain no production secrets | OPEN | cannot be checked from here; see owner steps |
+| 17 | Preview deploy guard: allowlist of approved sandbox refs | PASS in tests | 17/17 in deploy-guard tests, including the exact Vercel Preview config found |
+| 18 | Production Supabase denylist populated | PASS (local, commit b37bca1) | vkrnpq… is denylisted and refused even when listed as approved |
+| 19 | Vercel Preview variables contain no production secrets | FAIL | Owner reports the production Supabase URL, anon key and service-role key are enabled for Preview. Preview must stay blocked until fixed |
 | 20 | Production migrations 0015, 0016, 0017 applied | OPEN | requires separate owner approval |
-| 21 | Encrypted Google Drive backup verified on phone | OPEN | owner steps; not verified here |
+| 21 | Encrypted Google Drive backup verified on phone | PASS | owner reports byte-for-byte verification |
 | 22 | Real Stripe, real AI, real email tested | NOT RUN | only local mocks used |
 | 23 | Possible earlier real Anthropic call checked | OPEN | owner checks usage page |
 | 24 | Android offline test on phone (build 547889b) | PASS | reported by owner: voice, invoice creation, save, reconnect, duplicate prevention |
 | 25 | TypeScript 6 pin | PASS | owner approved |
+| 26 | Sandbox Supabase ref for PREVIEW_APPROVED_SUPABASE_REFS | OPEN | not established; no sandbox project has been designated |
+| 27 | Build at b37bca1 | PASS | next build exit 0 |
+| 28 | Unit suite at b37bca1 | PASS | 118 passed, 14 skipped |
 
 ## Release blockers
-- 18 (production denylist), 19 (Preview isolation), 20 (migrations approval), 21 (Drive backup check).
+- 19 (Preview holds production secrets): fix in Vercel, or block Preview builds entirely (Ignored Build Step, $0).
+- 20 (migrations need owner approval).
+- 26 (no sandbox project designated, so Preview cannot be allowed to run).
 - Item 22 is a known gap. Decide whether to accept it or to test with a dedicated sandbox before release.

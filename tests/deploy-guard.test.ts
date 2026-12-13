@@ -65,6 +65,20 @@ describe("previewViolations (fail closed)", () => {
     expect(v.some((m) => m.includes("production"))).toBe(true);
   });
 
+  it("refuses the Preview configuration found in Vercel (production URL, anon key and service-role key)", () => {
+    const v = previewViolations({
+      VERCEL_ENV: "preview",
+      PREVIEW_SANDBOX: "1",
+      NEXT_PUBLIC_SUPABASE_URL: "https://vkrnpqsritvagumzmjus.supabase.co",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-test",
+      SUPABASE_SERVICE_ROLE_KEY: "service-test",
+      PREVIEW_APPROVED_SUPABASE_REFS: "vkrnpqsritvagumzmjus",
+      STRIPE_SECRET_KEY: "sk_test_123",
+    });
+    expect(v.some((m) => m.includes("production"))).toBe(true);
+    expect(v.some((m) => m.includes("SUPABASE_SERVICE_ROLE_KEY"))).toBe(true);
+  });
+
   it("accepts a correctly configured sandbox preview", () => {
     expect(previewViolations(safePreview)).toEqual([]);
   });
