@@ -291,7 +291,7 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
           {verifiedAt ? (
             <span>{T("Offline voice verified on this phone.")} <span className="muted">{new Date(verifiedAt).toLocaleDateString()}</span></span>
           ) : (
-            <span className="muted">{T("Offline voice not verified yet. Typing and your keyboard's mic always work.")}</span>
+            <span className="muted">{T("Offline voice is not verified yet. Typing always works. Keyboard mic support depends on your phone and is not verified by this app.")}</span>
           )}
         </div>
       </div>

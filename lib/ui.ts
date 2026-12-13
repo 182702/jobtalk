@@ -206,7 +206,7 @@ export const ES: Record<string, string> = {
   "Not ready for offline": "No listo para sin internet",
   "Offline": "Sin conexión",
   "Offline ready": "Listo sin internet",
-  "Offline voice not verified yet. Typing and your keyboard's mic always work.": "La voz sin internet aún no está verificada. Escribir y el micrófono del teclado siempre funcionan.",
+  "Offline voice is not verified yet. Typing always works. Keyboard mic support depends on your phone and is not verified by this app.": "La voz sin internet aún no está verificada. Escribir siempre funciona. El micrófono del teclado depende de su teléfono y esta app no lo ha verificado.",
   "Offline voice verified on this phone.": "Voz sin internet verificada en este teléfono.",
   "On-device voice is installed for this language.": "La voz en el teléfono está instalada para este idioma.",
   "On-device voice isn't available for this language on this phone. Type the note, or use your keyboard's mic.": "La voz en el teléfono no está disponible para este idioma en este teléfono. Escriba la nota o use el micrófono del teclado.",
