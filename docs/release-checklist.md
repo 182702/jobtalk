@@ -183,3 +183,16 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 - Controls: an indented copy matches; a changed string literal does not match.
 - Production raw length 7826 vs 2083 is attributed to indentation only; the normalised comparison decides it.
 - Owner-run result: pending.
+
+## Production migration 0015: VERIFIED (owner-run, 2026-12-14)
+- Post-apply: key_column 1, key_index 1, security definer true, owner postgres, volatility v, search_path public, anon false, authenticated true, PUBLIC false.
+- Index: unique on (user_id, client_request_id) where client_request_id is not null.
+- Row counts unchanged: invoices 4, line_items 12, profiles 17. keyed_invoices 0 (no keyed invoices yet).
+- Formal logic check: norm_md5 2fbd9a3976ae52314daf7c767295a5da, norm_lines 51. Matches the tested migration exactly after whitespace normalisation.
+- Raw length 7826 vs 2083 is indentation from the SQL Editor paste (proved by the normalised check).
+
+## Migration 0016 (remember_prices): PREPARED, NOT APPLIED
+- Reference fingerprint (normalised): d688144ce0ed1074eb81daec0f2db8c9, 33 lines. File sha256 8cede7d61ce0bf3b.
+- Pre-check: supabase/checks/pre-0016-preflight-readonly.sql.
+- Post-check: supabase/checks/post-0016-verify-readonly.sql.
+- Live site: the current production app does not call remember_prices, so applying 0016 does not change live behaviour until the app is deployed.
