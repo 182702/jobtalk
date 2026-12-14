@@ -166,3 +166,13 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 - After 0015: prosrc md5 22b96134fc3a517a04c4e28dd528b360 (len 2083). Use this for the post-apply check, in addition to the functiondef md5 a4c9278… from the earlier rehearsal.
 - Exact rollback (supabase/rollback/0015_down_exact_production.sql): restores prosrc md5 5adbdd43…, grants unchanged, key column removed.
 - Live site unchanged: all checks were on local copies or read-only queries. No migration applied.
+
+## Migration 0015 production preflight: PASSED (owner-run, 2026-12-14)
+- key_column 0, key_index 0, body_md5 5adbdd43afdf653442e1a2e6f10c0f2d, body_length 5345.
+- anon_exec false, auth_exec true, public_exec false.
+- invoices, line_items, profiles match the backup baseline.
+
+## Migration 0015 apply: ON HOLD
+- Owner paused the apply because Supabase reports an ongoing logging and monitoring incident.
+- Production unchanged. Migrations 0016 and 0017 not applied.
+- Before applying: owner confirms the incident is resolved, then the preflight block is re-run (production may have changed since the check above).
