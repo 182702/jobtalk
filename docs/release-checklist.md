@@ -134,3 +134,19 @@ No duplicate records were reported by the backup. P8 is complete.
 - Still open: Ignored Build Step on both projects; Anthropic usage check.
 - voicebillpro: Ignored Build Step set to "Only build production" (owner screenshot confirmed; command begins `if [ "$VERCEL_ENV" == "production" ]; then exit`).
 - voicebillpro.com: Ignored Build Step set to "Only build production" (owner screenshot; "Ignored build step updated" confirmed after save).
+
+## Anthropic usage, last 30 days (owner-reported, read-only)
+| API key | Spend | Last spend |
+|---|---|---|
+| Voicebillpro4 | $0.07 | Dec 13 |
+| Voicebillpro | $0.03 | Nov 24 |
+| devclient-ai (DevClient AI, not VoiceBill Pro) | $0.15 | Dec 13 |
+| Dashboard total | $0.24 | |
+
+Per-key amounts add to $0.25, against a $0.24 dashboard total. Likely rounding to the cent; not investigated further.
+Keys Voicebillpro2 and Voicebillpro3 show no spend in this period.
+No key has been revoked or changed. Do not revoke any key until the live site's Anthropic usage is mapped and a replacement plan is approved.
+
+## Which key each Vercel project uses (NOT YET DETERMINED)
+- Method, without exposing any secret: in Vercel, check which ANTHROPIC_API_KEY variables exist on each project and their Environments. Do not copy values. Compare with the key's last-used dates in the Anthropic console.
+- Open: which key the live voicebillpro and voicebillpro.com production environments use; what uses Voicebillpro4 (last spend Dec 13).
