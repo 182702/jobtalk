@@ -150,3 +150,19 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 ## Which key each Vercel project uses (NOT YET DETERMINED)
 - Method, without exposing any secret: in Vercel, check which ANTHROPIC_API_KEY variables exist on each project and their Environments. Do not copy values. Compare with the key's last-used dates in the Anthropic console.
 - Open: which key the live voicebillpro and voicebillpro.com production environments use; what uses Voicebillpro4 (last spend Dec 13).
+
+## Pre-migration backup: COMPLETE (owner-run, 2026-12-14)
+- Step 1: backup script on phone matches repo (sha256 prefix 32ee3f23f671, SCRIPT_VERSION=2).
+- Step 2: config verified (mode 600, production URL and reference only; key not displayed).
+- Step 3: read-only backup COMPLETE and verified, folder 20261214T1553Z. Counts match the baseline. invoice_payments absent (expected, 0011 not applied).
+- Step 4: COMPLETE.txt, MANIFEST.sha256 (14 files OK), no duplicates.
+- Step 5: encrypted with GnuPG (symmetric AES-256), VoiceBill-Backup-20261214.tar.gz.gpg, prefix e0b051ad85. Yesterday's file was not overwritten.
+- Step 5c and Step 6: decrypt listing OK (exit 0 0). Google Drive download returned BACKUP VERIFIED.
+- Remaining housekeeping (owner decision): duplicate copies in Downloads (one from cp, one from a share "(1)"). Keep one verified copy in Drive; plain backup folder in Termux stays until the owner decides.
+
+## Migration 0015 preflight (local, read-only and clone-based): PASS
+- Production function text reconstructed; prosrc md5 5adbdd43…, 5345 characters (matches production fingerprint).
+- Production-like clone (anon revoked, authenticated granted): applying 0015 keeps grants unchanged (anon false, authenticated true, PUBLIC false).
+- After 0015: prosrc md5 22b96134fc3a517a04c4e28dd528b360 (len 2083). Use this for the post-apply check, in addition to the functiondef md5 a4c9278… from the earlier rehearsal.
+- Exact rollback (supabase/rollback/0015_down_exact_production.sql): restores prosrc md5 5adbdd43…, grants unchanged, key column removed.
+- Live site unchanged: all checks were on local copies or read-only queries. No migration applied.
