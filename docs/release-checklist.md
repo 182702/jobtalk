@@ -176,3 +176,10 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 - Owner paused the apply because Supabase reports an ongoing logging and monitoring incident.
 - Production unchanged. Migrations 0016 and 0017 not applied.
 - Before applying: owner confirms the incident is resolved, then the preflight block is re-run (production may have changed since the check above).
+
+## Production 0015 post-apply: formal logic comparison (method validated; production run pending owner)
+- Method: whitespace-normalised line comparison (leading/trailing spaces and blank lines removed; all other characters kept, including comments and literals).
+- Expected: norm_md5 2fbd9a3976ae52314daf7c767295a5da, norm_lines 51 (tested migration body).
+- Controls: an indented copy matches; a changed string literal does not match.
+- Production raw length 7826 vs 2083 is attributed to indentation only; the normalised comparison decides it.
+- Owner-run result: pending.
