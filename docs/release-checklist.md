@@ -203,3 +203,8 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 - Row counts unchanged: invoices 4, line_items 12, profiles 17.
 - Live app does not call remember_prices yet; app deploy still needs separate approval.
 - Migration 0017: not applied.
+
+## Migration 0017: SKIPPED FOR PRODUCTION (decision recorded)
+- Pre-0017 preflight on production (owner-run): create_invoice count 1; anon_exec false; public_exec false; authenticated_exec true; service_role_exec true; remember_prices 1; invoices 4; line_items 12; profiles 17; price_list_rows 12.
+- anon and PUBLIC already lack EXECUTE (from migration 0001), so 0017 would change nothing except re-grant service_role, which already has it.
+- Decision: do not apply 0017 to production. File kept in repo for the record; supabase/rollback/0017_down.sql unchanged.
