@@ -196,3 +196,10 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 - Pre-check: supabase/checks/pre-0016-preflight-readonly.sql.
 - Post-check: supabase/checks/post-0016-verify-readonly.sql.
 - Live site: the current production app does not call remember_prices, so applying 0016 does not change live behaviour until the app is deployed.
+
+## Migration 0016 (remember_prices): VERIFIED IN PRODUCTION (owner-run)
+- Applied as the wrapped review copy of commit 49b368b (file sha256 4fe5b23f3955099130c5c07f22057b06c72dda311342539ce62dceae94c04ddd; wrapped 239d3fea146f87064057243a5ddc6fafe3885ed29f99f485aac2e6a4d1b417ef). Owner reported "Success. No rows returned."
+- Post-apply: function_present 1, security_definer false, advisory_lock true, anon_exec false, auth_exec true, public_exec false, norm_md5 36b3097fd0415d23dce267c381e8bd9b, norm_lines 46.
+- Row counts unchanged: invoices 4, line_items 12, profiles 17.
+- Live app does not call remember_prices yet; app deploy still needs separate approval.
+- Migration 0017: not applied.
