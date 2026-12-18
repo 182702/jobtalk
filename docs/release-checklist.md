@@ -223,3 +223,8 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 ## Backup 20261218T0233Z: verification update
 - Encrypted backup verification passed; two separate local files have identical checksums.
 - Independent Drive recovery verification: still not recorded. Owner to confirm before deploy.
+
+## Vercel settings confirmed (owner, 2026-12-18)
+- Both projects (voicebillpro, voicebillpro.com): Production Branch = main.
+- Auto-assign Custom Production Domains: disabled on both. A new production deployment does not take over the domain until promoted manually.
+- Ignored Build Step: set on both projects (owner confirmed earlier) to skip non-production builds.

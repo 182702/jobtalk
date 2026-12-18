@@ -91,3 +91,61 @@ Vercel rollback works on deployments, not on git. So:
 ### 8.5 Not covered by this plan
 - Real Stripe, Resend and Anthropic production paths are not tested end to end; they were tested with mocks only.
 - Anthropic key-to-project mapping and any key rotation are separate decisions.
+
+## 9. Staged production deployment with manual promotion (v3, supersedes sections 3 to 8.4 where they differ)
+
+### 9.1 Settings now in place
+- Production Branch = `main` on both projects.
+- Auto-assign Custom Production Domains = disabled on both. So a merge builds a new production deployment that is NOT attached to www.voicebillpro.com. The domain keeps serving BUEiKoAL6 until you promote the new one.
+- Ignored Build Step = set on both (skips non-production builds). Owner to re-check that it still shows "Only build production" (or the equivalent script in docs/before-push-checklist.md) before the merge.
+
+### 9.2 Backup requirements
+- Recovery point: 20261218T0233Z. Encryption verified, two local copies identical, 14/14 checksums.
+- OPEN before the merge: Drive recovery check (download from Drive, confirm SHA-256 matches).
+- Not required for this release: a new backup. The release changes no database schema or data (0015 and 0016 are already in production). A fresh backup is only needed if the deploy slips far beyond today.
+
+### 9.3 Cron behaviour
+- Schedule: daily 15:00 UTC, `/api/cron/reminders` (vercel.json). It sends customer reminder emails and is limited to one reminder per invoice per day.
+- The cron runs against the production deployment that is currently promoted. Until you promote the new build, BUEiKoAL6 runs it. After promotion, the new build runs it.
+- Rule: do not promote between 14:30 and 15:30 UTC.
+- The branch changes the cron route only to return 403 in Preview. Production behaviour is unchanged.
+
+### 9.4 Rollback readiness
+- Before the merge, confirm BUEiKoAL6 still shows Ready in Vercel Deployments. Note: this is the rollback target.
+- Rollback is an instant promotion of BUEiKoAL6. It changes no data.
+- If the staged build fails, production is not affected at all.
+- Git: after any rollback, `main` still holds the new code. Do not merge or push to `main` again until it is reverted (new revert commit, no force-push). A revert on `main` creates another staged build, which also needs a manual promotion.
+- Database: no rollback. The old app works with 0015 and 0016 in place.
+
+### 9.5 Final merge and deployment instructions
+Each step needs your separate approval where marked.
+
+1. [OWNER] Complete the Drive recovery check.
+2. [OWNER] Confirm Ignored Build Step on both projects.
+3. [OWNER] Confirm BUEiKoAL6 is Ready and Current, and that the 0015/0016 read-only checks still match the checklist.
+4. [OWNER] Confirm Supabase Auth → URL Configuration lists the Vercel deployment URL pattern you will test with (needed for sign-in on the staged URL). If it does not, skip sign-in on the staged URL and test it after promotion.
+5. [OWNER APPROVAL] Merge and push, locally:
+   ```
+   cd /home/user/jobtalk
+   git checkout main
+   git merge --no-ff offline-voice-full -m "Merge offline-voice-full: offline capture, request keys, price list
+
+   Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+   Claude-Session: https://claude.ai/code/session_012DDJfi3yrfnzGQB28HkWJx"
+   git push -u origin offline-voice-full
+   git push origin main
+   ```
+   - The dry run on 2026-12-18 merged cleanly (no conflicts; 84 files; main is an ancestor of the branch).
+   - `--no-ff` creates one merge commit, so it can be reverted as one unit.
+   - Never force-push. If the push is rejected, stop and report.
+6. Vercel builds a new production deployment from `main`. It is NOT attached to the domain. Confirm: it shows Ready, no preview deployments appear, and BUEiKoAL6 still serves www.voicebillpro.com.
+7. Smoke-test the new deployment's own URL, read-only: page loads, sign-in (if step 4 allowed it), dashboard, invoice list, open an existing invoice, saved prices in Settings. Watch its logs. No writes to production data.
+8. [OWNER APPROVAL] Promote the new deployment to Production in Vercel (Deployments → new build → Promote to Production). Do not promote between 14:30 and 15:30 UTC.
+9. Repeat the smoke checks on www.voicebillpro.com. Watch logs for 60 minutes.
+10. Rollback trigger (any of: sign-in fails, invoice list or invoice open fails, invoice save fails, sustained 500s): promote BUEiKoAL6 immediately. Then ask the owner to decide on the git revert (9.4).
+11. After a clean hour, record the result in docs/release-checklist.md.
+
+### 9.6 Still open
+- Drive recovery check (step 1).
+- Real Stripe, Resend and Anthropic production paths: tested with mocks only.
+- Anthropic key mapping and rotation: separate decision.
