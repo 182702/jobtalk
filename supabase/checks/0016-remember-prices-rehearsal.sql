@@ -70,3 +70,52 @@ select remember_prices('[{"name":"Tie","rate_cents":400},{"name":"TIE","rate_cen
 reset role;
 commit;
 select 'C6b reversed order: last valid (100) wins: ' || case when (select rate_cents from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key='tie')=100 then 'PASS' else 'FAIL' end;
+
+-- C7: invalid entries are skipped one by one; the save itself must succeed and keep every valid price.
+-- Malformed (string, boolean, word), decimal, negative, null, missing, zero, oversize, non-object elements.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"c3f4523d-838a-483d-8c60-3acac66d02c0","role":"authenticated"}', true);
+select remember_prices('[
+ {"name":"M ok int","rate_cents":1200},
+ {"name":"M str rate","rate_cents":"1200"},
+ {"name":"M word rate","rate_cents":"abc"},
+ {"name":"M bool rate","rate_cents":true},
+ {"name":"M decimal","rate_cents":12.5},
+ {"name":"M negative","rate_cents":-5},
+ {"name":"M null rate","rate_cents":null},
+ {"name":"M missing rate"},
+ {"name":"M zero","rate_cents":0},
+ {"name":"M huge","rate_cents":99999999999999999999},
+ {"name":"M int overflow","rate_cents":2147483648},
+ {"name":"M over limit","rate_cents":100000001},
+ {"name":"M max ok","rate_cents":100000000},
+ {"name":"M num name","name":5,"rate_cents":70},
+ {"name":null,"rate_cents":80},
+ 5, "text", null, [1,2],
+ {"name":"M keep","rate_cents":500},
+ {"name":"M keep","rate_cents":-5},
+ {"name":"M keep","rate_cents":null},
+ {"name":"M keep","rate_cents":"9"}
+]'::jsonb);
+reset role;
+commit;
+select 'C7a save succeeded; valid rows are M ok int 1200, M max ok 100000000, M keep 500 (3 rows): ' ||
+  case when (select count(*) from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key like 'm %')=3
+        and (select rate_cents from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key='m ok int')=1200
+        and (select rate_cents from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key='m max ok')=100000000
+        and (select rate_cents from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key='m keep')=500
+  then 'PASS' else 'FAIL' end;
+select 'C7b no invalid entry saved (no M decimal/negative/zero/huge/num name rows): ' ||
+  case when (select count(*) from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key in ('m str rate','m word rate','m bool rate','m decimal','m negative','m null rate','m missing rate','m zero','m huge','m int overflow','m over limit','m num name'))=0
+  then 'PASS' else 'FAIL' end;
+
+-- C8: a payload whose entries are all invalid saves nothing and does not error.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"3edc1795-ade2-4690-97b3-a717158a47b5","role":"authenticated"}', true);
+select remember_prices('[{"name":"Only bad","rate_cents":-1},{"name":"Only bad 2","rate_cents":"x"}]'::jsonb);
+reset role;
+commit;
+select 'C8 all-invalid payload succeeds and saves nothing for B: ' ||
+  case when (select count(*) from price_list where user_id='3edc1795-ade2-4690-97b3-a717158a47b5' and name_key like 'only bad%')=0 then 'PASS' else 'FAIL' end;

@@ -1,6 +1,6 @@
 -- READ-ONLY verification after migration 0016 (remember_prices). One transaction, rolled back.
 -- Expected: function_present 1; security_definer false; advisory lock present (true);
--- anon_exec false; auth_exec true; public_exec false; norm_md5 7145f0d1ca3453071362540ab0d90eb6; norm_lines 40.
+-- anon_exec false; auth_exec true; public_exec false; norm_md5 36b3097fd0415d23dce267c381e8bd9b; norm_lines 46.
 begin transaction read only;
 with rp as (select to_regprocedure('public.remember_prices(jsonb)') as f),
 s as (select n, regexp_replace(x, '^\s+|\s+$', '', 'g') as l

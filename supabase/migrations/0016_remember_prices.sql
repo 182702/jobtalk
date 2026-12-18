@@ -41,7 +41,13 @@ begin
              v.rate_cents,
              v.ord
       from (
-        select e->>'name' as name, (e->>'rate_cents')::integer as rate_cents, t.ord
+        -- Only a JSON string name and a JSON number rate of at most 9 digits are cast. Anything else
+        -- (string, decimal, negative, null, missing, oversize) becomes NULL and the entry is skipped.
+        -- The cast therefore never raises an error, so one bad entry cannot fail the whole save.
+        select case when jsonb_typeof(e->'name') = 'string' then e->>'name' end as name,
+               case when jsonb_typeof(e->'rate_cents') = 'number' and (e->>'rate_cents') ~ '^[0-9]{1,9}$'
+                    then (e->>'rate_cents')::integer end as rate_cents,
+               t.ord
         from jsonb_array_elements(p_rows) with ordinality as t(e, ord)
       ) v
       where v.name is not null
