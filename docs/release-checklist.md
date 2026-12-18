@@ -192,7 +192,7 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 - Raw length 7826 vs 2083 is indentation from the SQL Editor paste (proved by the normalised check).
 
 ## Migration 0016 (remember_prices): PREPARED, NOT APPLIED
-- Reference fingerprint (normalised): d688144ce0ed1074eb81daec0f2db8c9, 33 lines. File sha256 8cede7d61ce0bf3b.
+- Reference fingerprint (normalised): 7145f0d1ca3453071362540ab0d90eb6, 40 lines. File sha256 7dc781c1bca7ded9 (revised: last valid duplicate wins, regression C6).
 - Pre-check: supabase/checks/pre-0016-preflight-readonly.sql.
 - Post-check: supabase/checks/post-0016-verify-readonly.sql.
 - Live site: the current production app does not call remember_prices, so applying 0016 does not change live behaviour until the app is deployed.

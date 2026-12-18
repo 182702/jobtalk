@@ -26,23 +26,30 @@ begin
 
   perform pg_advisory_xact_lock(hashtext('price_list:' || uid::text));
 
-  -- One row per key (the app already sends unique keys; a duplicate here is simply skipped), in key order.
+  -- One row per name key. Among the valid entries with the same key, the LAST one in the submitted
+  -- list wins (ord is the position in the array). Invalid entries are dropped before the choice is made.
   insert into price_list (user_id, name, name_key, rate_cents, last_used_at)
   select uid, r.name, r.name_key, r.rate_cents, now()
   from (
-    select distinct on (name_key)
-           left(btrim(v.name), 200) as name,
-           left(lower(btrim(regexp_replace(v.name, '\s+', ' ', 'g'))), 200) as name_key,
-           v.rate_cents
+    select distinct on (c.name_key)
+           c.name,
+           c.name_key,
+           c.rate_cents
     from (
-      select e->>'name' as name, (e->>'rate_cents')::integer as rate_cents
-      from jsonb_array_elements(p_rows) as e
-    ) v
-    where v.name is not null
-      and btrim(v.name) <> ''
-      and length(v.name) <= 1000
-      and v.rate_cents between 1 and 100000000
-    order by left(lower(btrim(regexp_replace(v.name, '\s+', ' ', 'g'))), 200)
+      select left(btrim(v.name), 200) as name,
+             left(lower(btrim(regexp_replace(v.name, '\s+', ' ', 'g'))), 200) as name_key,
+             v.rate_cents,
+             v.ord
+      from (
+        select e->>'name' as name, (e->>'rate_cents')::integer as rate_cents, t.ord
+        from jsonb_array_elements(p_rows) with ordinality as t(e, ord)
+      ) v
+      where v.name is not null
+        and btrim(v.name) <> ''
+        and length(v.name) <= 1000
+        and v.rate_cents between 1 and 100000000
+    ) c
+    order by c.name_key, c.ord desc
   ) r
   on conflict (user_id, name_key) do update
     set name = excluded.name,

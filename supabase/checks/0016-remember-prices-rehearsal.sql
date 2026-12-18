@@ -51,3 +51,22 @@ select remember_prices('[{"name":"Zero","rate_cents":0},{"name":"   ","rate_cent
 reset role;
 commit;
 select 'C5 zero and blank skipped, one Dup row: ' || case when (select count(*) from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key in ('zero'))=0 and (select count(*) from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key='dup')=1 then 'PASS' else 'FAIL' end;
+
+-- C6: duplicate names with different prices: the LAST valid entry in the submitted list wins.
+-- The trailing zero-rate entry is invalid, so it must not replace the last valid price (400).
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"c3f4523d-838a-483d-8c60-3acac66d02c0","role":"authenticated"}', true);
+select remember_prices('[{"name":"Tie","rate_cents":100},{"name":"TIE","rate_cents":200},{"name":"tie ","rate_cents":300},{"name":"Tie","rate_cents":400},{"name":"Tie","rate_cents":0}]'::jsonb);
+reset role;
+commit;
+select 'C6a last valid (400) wins, name from that entry: ' || case when (select rate_cents from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key='tie')=400 and (select count(*) from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key='tie')=1 then 'PASS' else 'FAIL' end;
+
+-- C6b: reversing the submitted order changes the winner to the new last valid entry (100).
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"c3f4523d-838a-483d-8c60-3acac66d02c0","role":"authenticated"}', true);
+select remember_prices('[{"name":"Tie","rate_cents":400},{"name":"TIE","rate_cents":300},{"name":"tie ","rate_cents":200},{"name":"Tie","rate_cents":100}]'::jsonb);
+reset role;
+commit;
+select 'C6b reversed order: last valid (100) wins: ' || case when (select rate_cents from price_list where user_id='c3f4523d-838a-483d-8c60-3acac66d02c0' and name_key='tie')=100 then 'PASS' else 'FAIL' end;
