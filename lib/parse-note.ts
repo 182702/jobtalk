@@ -1,3 +1,4 @@
+import { previewAllows } from "@/lib/deploy-guard";
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -52,6 +53,8 @@ export type ParseResult = {
 
 let client: Anthropic | null = null;
 function anthropic() {
+  // Preview deployments do not call the AI unless explicitly allowed (fail closed).
+  if (!previewAllows(process.env, "ai")) throw new Error("AI is off in preview deployments");
   client ??= new Anthropic(); // reads ANTHROPIC_API_KEY
   return client;
 }

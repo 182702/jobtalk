@@ -19,16 +19,21 @@ export async function loadPriceList(supabase: SupabaseClient, limit = 150): Prom
   return error ? [] : ((data ?? []) as SavedPrice[]);
 }
 
-/** Saves the unit price of every priced line. Best effort: never blocks saving the invoice. */
-export async function rememberPrices(supabase: SupabaseClient, userId: string, items: LineItem[]) {
-  const rows = new Map<string, { user_id: string; name: string; name_key: string; rate_cents: number; last_used_at: string }>();
-  const now = new Date().toISOString();
+/**
+ * Saves the unit price of every priced line. Best effort: never blocks saving the invoice.
+ * One call to remember_prices (migration 0016): one transaction per user, so concurrent saves queue up
+ * instead of deadlocking.
+ */
+export async function rememberPrices(supabase: SupabaseClient, userId: string, items: Pick<LineItem, "description" | "rate_cents">[]) {
+  const rows = new Map<string, { name: string; name_key: string; rate_cents: number }>();
   for (const it of items) {
     const name = it.description.trim().slice(0, 200);
     if (!name || !(it.rate_cents > 0)) continue;
-    rows.set(priceKey(name), { user_id: userId, name, name_key: priceKey(name), rate_cents: Math.round(it.rate_cents), last_used_at: now });
+    rows.set(priceKey(name), { name, name_key: priceKey(name), rate_cents: Math.round(it.rate_cents) });
   }
   if (!rows.size) return;
-  const { error } = await supabase.from("price_list").upsert([...rows.values()], { onConflict: "user_id,name_key" });
-  if (error && error.code !== "42P01") console.error("remember prices failed", error); // 42P01: migration not run yet
+  const { error } = await supabase.rpc("remember_prices", { p_rows: [...rows.values()] });
+  // Function missing (migration 0016 not run yet): prices are simply not remembered until it is.
+  const missing = error?.code === "42883" || error?.code === "PGRST202";
+  if (error && !missing) console.error("remember prices failed", error);
 }

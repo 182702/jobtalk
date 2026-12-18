@@ -8,6 +8,11 @@ import { MAX_NOTE_CHARS } from "@/lib/plans";
 import type { Draft } from "@/lib/types";
 import { emailFor, type Customer } from "@/lib/customers";
 import { translator, type UiLang } from "@/lib/ui";
+import { parseOffline } from "@/lib/offline/rule-parse";
+import { notifyOfflineChanged, offlineRepo } from "@/lib/offline/idb";
+import { clearOnlineSave, keyForOnlineSave } from "@/lib/offline/save-attempt";
+import { newRequestKey } from "@/lib/request-key";
+import { SyncStatus } from "@/components/SyncStatus";
 
 // Minimal typing for the browser Speech Recognition API (not in lib.dom).
 type Recognition = {
@@ -48,6 +53,7 @@ export function NewInvoice({
   allowEstimate = false,
   customers = [],
   initialNote = "",
+  userId = "",
 }: {
   taxRateBps: number;
   usage: { plan: "free" | "solo"; used: number; limit: number };
@@ -57,6 +63,8 @@ export function NewInvoice({
   customers?: Customer[];
   /** Starts the note box with text, e.g. a lead's name and job from Lead Tracker. */
   initialNote?: string;
+  /** The signed-in account. Offline drafts are saved to this account only. */
+  userId?: string;
 }) {
   const T = translator(uiLang);
   const router = useRouter();
@@ -68,11 +76,23 @@ export function NewInvoice({
   const [error, setError] = useState("");
   const [upgrade, setUpgrade] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [offlineDraft, setOfflineDraft] = useState(false);
   const [used, setUsed] = useState(usage.used);
   const [lang, setLang] = useState<Lang>(uiLang);
   const rec = useRef<Recognition | null>(null);
 
   useEffect(() => setMicSupported(!!getRecognition()), []);
+  // Keep this account's customer list on the phone so offline drafts can use saved emails.
+  useEffect(() => {
+    if (!userId) return;
+    const repo = offlineRepo();
+    repo
+      .getSettings()
+      .then((snap) => {
+        if (snap && snap.userId === userId) repo.saveSettings({ userId, customers });
+      })
+      .catch(() => {});
+  }, [customers, userId]);
   // Remember the contractor's voice language; first time, follow the menu language.
   useEffect(() => {
     let saved: string | null = null;
@@ -138,8 +158,30 @@ export function NewInvoice({
     const text = note.trim();
     if (!text) return setError(T("Add a job note first."));
     setBusy(true);
+    let res: Response;
     try {
-      const res = await fetch("/api/parse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note: text, language: lang }) });
+      res = await fetch("/api/parse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note: text, language: lang }) });
+    } catch {
+      // No connection: read the note on this phone and let the contractor check it.
+      setBusy(false);
+      const snap = await offlineRepo().getSettings().catch(() => null);
+      if (!snap || snap.userId !== userId) return setError(T("Couldn't reach the server. Open VoiceBill Pro once while online first, so it can work offline."));
+      const parsed = parseOffline(text, lang, snap.hourlyRateCents);
+      setOfflineDraft(true);
+      setDraft({
+        customer_name: parsed.customer_name,
+        customer_email: parsed.customer_email || emailFor(customers, parsed.customer_name),
+        issued_on: today(),
+        notes: parsed.notes,
+        original_note: text,
+        tax_rate_bps: taxRateBps,
+        language: lang,
+        items: parsed.items,
+      });
+      return;
+    }
+    setOfflineDraft(false);
+    try {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || T("Something went wrong. Try again."));
@@ -166,19 +208,56 @@ export function NewInvoice({
   }
 
   async function save(d: Draft) {
-    const res = await fetch("/api/invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      // No connection: keep the invoice on this phone; it uploads when back online.
+      const ok = await offlineRepo()
+        .enqueue(userId, d)
+        .then(() => true)
+        .catch(() => false);
+      if (!ok) return T("This phone can't store the invoice. Connect to the internet and try again.");
+      notifyOfflineChanged();
+      router.push("/offline");
+      return;
+    }
+    // The same account saving the same draft sends the same key, even after a failed attempt or
+    // an app restart. The server then returns the invoice it already saved instead of a copy.
+    const store = offlineRepo();
+    const key = await keyForOnlineSave(store, userId, d).catch(() => newRequestKey());
+    let res: Response;
+    try {
+      res = await fetch("/api/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...d, client_request_id: key }),
+      });
+    } catch {
+      // Outcome unknown: keep the key so the next save reuses it.
+      return T("Couldn't reach the server. Check your connection and try again.");
+    }
     const data = await res.json().catch(() => ({}));
+    // A rejected draft saved nothing, so the next save may use a new key.
+    if (res.status === 400) await clearOnlineSave(store).catch(() => undefined);
     if (!res.ok) return data.error || T("Couldn't save the invoice.");
+    // Saved: the key is no longer needed.
+    await clearOnlineSave(store).catch(() => undefined);
     router.push(`/invoices/${data.id}`);
     router.refresh();
   }
 
   if (draft) {
-    return <InvoiceEditor initial={draft} saveLabel={T("Save invoice")} onSave={save} onCancel={() => setDraft(null)} uiLang={uiLang} allowEstimate={allowEstimate} customers={customers} />;
+    return (
+      <>
+        {offlineDraft && (
+          <p className="muted small" role="status">{T("No connection: this draft was read on your phone. Check every line. Saving keeps it on this phone until you're back online.")}</p>
+        )}
+        <InvoiceEditor initial={draft} saveLabel={T("Save invoice")} onSave={save} onCancel={() => setDraft(null)} uiLang={uiLang} allowEstimate={allowEstimate} customers={customers} />
+      </>
+    );
   }
 
   return (
     <div className="card">
+      <SyncStatus lang={uiLang} userId={userId} />
       {firstTime && (
         <div className="hint">
           <b>{T("How it works")}</b>
@@ -228,6 +307,9 @@ export function NewInvoice({
           {busy ? T("Working…") : T("Make invoice")}
         </button>
       </div>
+      <p className="muted small" style={{ margin: "8px 0 0" }}>
+        <Link href="/offline">{T("Work without internet")}</Link>
+      </p>
       {!micSupported && <p className="muted small">{T("Voice input isn't supported in this browser. Type the note, or use your keyboard's mic button.")}</p>}
       {error && (
         <div className="err" role="alert">

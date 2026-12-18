@@ -50,7 +50,7 @@ export function QrSheet({
           {paidCents(invoice.payments) > 0 ? L.balanceDue : L.totalDue}:{" "}
           <b>{formatCents(paidCents(invoice.payments) > 0 ? balanceCents(invoice) : invoice.total_cents)}</b>
         </p>
-        {/* eslint-disable-next-line react/no-danger -- SVG generated locally from our own link */}
+        {/* SVG generated locally from our own link; dangerouslySetInnerHTML is intentional here. */}
         <div className="qrCode" aria-label={canPay ? L.scanToPay : L.scanToView} role="img" dangerouslySetInnerHTML={{ __html: svg }} />
         <p className="qrHint">{L.scanHint}</p>
         <button type="button" className="qrClose" onClick={onClose}>

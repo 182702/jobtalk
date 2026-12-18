@@ -22,6 +22,8 @@ type Row = InvoiceWithItems & { user_id: string; line_items: { description: stri
  * set, only Vercel's scheduler (which sends it) can run this.
  */
 export async function GET(request: Request) {
+  // Reminder emails and card payments never run from a Preview deployment (fail closed).
+  if (process.env.VERCEL_ENV === "preview") return NextResponse.json({ error: "Off in preview" }, { status: 403 });
   const secret = process.env.CRON_SECRET;
   if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
