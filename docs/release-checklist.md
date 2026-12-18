@@ -208,3 +208,10 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 - Pre-0017 preflight on production (owner-run): create_invoice count 1; anon_exec false; public_exec false; authenticated_exec true; service_role_exec true; remember_prices 1; invoices 4; line_items 12; profiles 17; price_list_rows 12.
 - anon and PUBLIC already lack EXECUTE (from migration 0001), so 0017 would change nothing except re-grant service_role, which already has it.
 - Decision: do not apply 0017 to production. File kept in repo for the record; supabase/rollback/0017_down.sql unchanged.
+
+## Backup 20261218T0233Z (owner-run, 2026-12-18)
+- Read-only export completed; 14 of 14 file checksums passed.
+- AES-256 encryption and decryption verification passed.
+- Google Drive upload completed; both local copies show matching SHA-256 checksums.
+- OPEN: independent Drive recovery verification not yet confirmed by owner. Required before deploy recommended; see docs/production-deploy-plan.md.
+- Predecessor verified backup 20261214T1553Z (pre-0015).
