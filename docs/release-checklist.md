@@ -228,3 +228,9 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 - Both projects (voicebillpro, voicebillpro.com): Production Branch = main.
 - Auto-assign Custom Production Domains: disabled on both. A new production deployment does not take over the domain until promoted manually.
 - Ignored Build Step: set on both projects (owner confirmed earlier) to skip non-production builds.
+
+## Pre-merge confirmations (owner, 2026-12-18)
+- Both Vercel projects: Production Branch = main; Ignored Build Step = Only build production; Auto-assign Custom Production Domains = disabled.
+- Rollback deployment: BUEiKoAL6, commit bbfb50e.
+- Encrypted backup verification passed; two separate local files identical.
+- Independent Drive recovery check: NOT recorded (recommended before promotion; not a gate for the merge, see docs/offline-deployment-readiness.md section 9).
