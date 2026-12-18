@@ -56,3 +56,38 @@ Trigger if any of these happen: sign-in fails, invoice list or invoice open fail
 2. Confirm the Drive recovery check (step 2.4).
 3. Choose the deploy window (step 2.5).
 4. Approve merge and deploy, separately.
+
+## 8. Final instructions (v2, 2026-12-18)
+
+### 8.1 Confirmed facts
+- Rollback target: Vercel deployment BUEiKoAL6, commit bbfb50e, Ready and Current, serving www.voicebillpro.com.
+- Backup: 20261218T0233Z, 14/14 checksums, encryption verified, two local files identical. Drive recovery check still open.
+- Database: 0015 and 0016 applied and verified. 0011 absent by design. 0017 skipped.
+
+### 8.2 Does merging main deploy to production?
+- Repo docs state that Vercel's Production Branch must be `main`. With that setting, a merge or push to `main` makes Vercel build and promote a production deployment automatically.
+- I cannot see Vercel's settings from here. Owner must confirm: Vercel → VoiceBill Pro → Settings → Git → Production Branch = `main`. Repeat for voicebillpro.com.
+- Pushing the branch `offline-voice-full` alone should not deploy to production. Confirm the Ignored Build Step on both projects still skips non-production builds.
+
+### 8.3 Safe rollback procedure
+Vercel rollback works on deployments, not on git. So:
+1. Promote BUEiKoAL6 to Production (Deployments → BUEiKoAL6 → Promote / Instant Rollback). Changes no data.
+2. Run the smoke checks in section 4 on the live site.
+3. Immediately fix git: `main` still contains the new code, so the next push to `main` would redeploy it. Before anything else, decide with the owner whether to revert the merge commit on `main` (a new revert commit, no force-push).
+4. Do not roll back the database (see section 5).
+
+### 8.4 Final instructions (run in order; each step needs approval where marked)
+1. [OWNER] Confirm the Drive recovery check for 20261218T0233Z.
+2. [OWNER] Confirm the Vercel Production Branch setting (8.2).
+3. [OWNER] Re-run the 0015 and 0016 read-only checks; compare with the checklist.
+4. [OWNER] Confirm the live site is healthy (sign in, dashboard, invoice list, open an invoice).
+5. [OWNER APPROVAL] Choose the window: not at 15:00 UTC, with someone available for 60 minutes after.
+6. [OWNER APPROVAL] Merge offline-voice-full into main (merge commit, no rebase or force-push). Vercel then deploys production automatically.
+7. Watch the new production deployment reach Ready. If it fails to build, production stays on BUEiKoAL6; do nothing further.
+8. Run smoke checks (section 4). Watch logs for 60 minutes.
+9. If any rollback trigger fires (section 5), promote BUEiKoAL6 immediately, then follow 8.3.
+10. After a clean hour, record the result in the checklist. No database step is required.
+
+### 8.5 Not covered by this plan
+- Real Stripe, Resend and Anthropic production paths are not tested end to end; they were tested with mocks only.
+- Anthropic key-to-project mapping and any key rotation are separate decisions.

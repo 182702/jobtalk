@@ -215,3 +215,11 @@ No key has been revoked or changed. Do not revoke any key until the live site's 
 - Google Drive upload completed; both local copies show matching SHA-256 checksums.
 - OPEN: independent Drive recovery verification not yet confirmed by owner. Required before deploy recommended; see docs/production-deploy-plan.md.
 - Predecessor verified backup 20261214T1553Z (pre-0015).
+
+## Rollback target confirmed (owner, 2026-12-18)
+- Current Vercel production deployment: BUEiKoAL6, status Ready and Current, commit bbfb50e, serving www.voicebillpro.com.
+- This is the rollback target for the offline release.
+
+## Backup 20261218T0233Z: verification update
+- Encrypted backup verification passed; two separate local files have identical checksums.
+- Independent Drive recovery verification: still not recorded. Owner to confirm before deploy.
