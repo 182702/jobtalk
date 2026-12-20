@@ -182,9 +182,20 @@ export function JobCosts({
         <div className="stat"><span className="muted small">{T("Invoice before tax")}</span><b>{money(subtotalCents)}</b></div>
         <div className="stat"><span className="muted small">{T("Recorded costs")}</span><b>{money(summary.cost_cents)}</b></div>
         {summary.status === "ok" || (summary.status === "loss" && summary.incomplete_reasons.length === 0) ? (
-          <div className="stat"><span className="muted small">{T("Profit")}</span><b>{money(summary.profit_cents ?? 0)}{summary.margin_percent !== null ? ` · ${summary.margin_percent}%` : ""}</b></div>
+          <div className="stat" style={{ gridColumn: "1 / -1" }}>
+            <span className="muted small">{T("Profit")}</span>
+            <b style={{ fontSize: 30, color: (summary.profit_cents ?? 0) < 0 ? "var(--danger)" : undefined }}>{money(summary.profit_cents ?? 0)}</b>
+            {summary.margin_percent !== null && (
+              <span className="small" style={{ display: "block", marginTop: 4, fontWeight: 700, color: (summary.profit_cents ?? 0) < 0 ? "var(--danger)" : "var(--ok)" }}>
+                {T("Margin")}: {summary.margin_percent}%
+              </span>
+            )}
+          </div>
         ) : (
-          <div className="stat"><span className="muted small">{T("Profit")}</span><b>{summary.status === "no_costs" ? T("Add costs to see profit") : T("Unconfirmed")}</b></div>
+          <div className="stat" style={{ gridColumn: "1 / -1" }}>
+            <span className="muted small">{T("Profit")}</span>
+            <b style={{ fontSize: 20 }}>{summary.status === "no_costs" ? T("Add costs to see profit") : T("Unconfirmed")}</b>
+          </div>
         )}
       </div>
 

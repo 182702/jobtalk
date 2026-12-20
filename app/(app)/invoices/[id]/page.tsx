@@ -38,6 +38,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       </h1>
       <InvoiceActions invoice={invoice} profile={profile} link={link} text={invoiceText(invoice, profile, link)} uiLang={lang} canPay={canPayByCard(invoice, profile)} />
       {/* Private: owner-only. Nothing here is passed to the customer pages or PDFs. */}
+      <div style={{ marginTop: 28 }}>
       <JobCosts
         invoiceId={invoice.id}
         lang={lang}
@@ -49,6 +50,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         receipts={costs.receipts}
         laborRateSet={costs.laborHourlyCents !== null}
       />
+      </div>
     </main>
   );
 }

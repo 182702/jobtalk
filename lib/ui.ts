@@ -62,6 +62,7 @@ export const ES: Record<string, string> = {
   "No costs recorded yet.": "Todavía no hay costos registrados.",
   "No receipt photos yet.": "Todavía no hay fotos de recibos.",
   "Unconfirmed": "Sin confirmar",
+  "Margin": "Margen",
   "Nothing added yet.": "Todavía no se agregó nada.",
   "Only you see this. Customers never see costs or profit.": "Solo usted ve esto. Los clientes nunca ven costos ni ganancia.",
   "Photo is too large even after shrinking. Try a closer photo.": "La foto sigue siendo muy grande aun reducida. Pruebe con una foto más cercana.",
