@@ -88,6 +88,10 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   const { supabase, user } = await getUser();
   if (!user) return NextResponse.json({ error: await uiT("Please sign in.") }, { status: 401 });
   const { error } = await supabase.from("invoices").delete().eq("id", id);
+  // Expenses and receipts block deletion (foreign keys use restrict). Receipts are never deleted by accident.
+  if (error?.code === "23503") {
+    return NextResponse.json({ error: await uiT("This job has costs or receipts. Remove them first, then delete the invoice. Receipts are kept until you delete them.") }, { status: 409 });
+  }
   if (error) return NextResponse.json({ error: await uiT("Couldn't delete.") }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

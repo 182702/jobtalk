@@ -45,6 +45,13 @@ describe("summarizeJob", () => {
     expect(s.status).toBe("ok");
   });
 
+  it("loss with missing labor cost: alert shows, profit is not confirmed (status loss keeps reasons)", () => {
+    const s = summarizeJob({ ...base, subtotalCents: 50000, expenses: [{ kind: "subcontractor", amount_cents: 60000 }, { kind: "labor", amount_cents: 0, hours: 2 }] });
+    expect(s.status).toBe("loss");
+    expect(s.alerts).toEqual(["loss_before_send"]);
+    expect(s.incomplete_reasons).toEqual(["labor_missing_cost"]);
+  });
+
   it("zero revenue gives no margin percent", () => {
     const s = summarizeJob({ ...base, subtotalCents: 0, expenses: [{ kind: "other", amount_cents: 500 }] });
     expect(s.margin_percent).toBeNull();

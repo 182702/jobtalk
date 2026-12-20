@@ -9,6 +9,7 @@ import { loadPriceList } from "@/lib/price-list";
 import { LangSwitch } from "@/components/LangSwitch";
 import { CardPayments, type CardStatus } from "@/components/CardPayments";
 import { RemindersToggle } from "@/components/RemindersToggle";
+import { LaborCostCard } from "@/components/LaborCostCard";
 import { platformFeeBps } from "@/lib/card-payments";
 import { stripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,6 +38,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { stripe: stripeParam, reason } = await searchParams;
   const { supabase, profile } = await requireProfile();
   const prices = await loadPriceList(supabase, 300);
+  const { data: costSettings } = await supabase.from("contractor_cost_settings").select("labor_hourly_cost_cents").maybeSingle();
   const lang = await getUiLang();
   const T = translator(lang);
   return (
@@ -53,6 +55,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {profile.card_payments_enabled !== undefined && (
         <CardPayments status={await cardStatus(profile)} feeBps={platformFeeBps()} lang={lang} notice={stripeParam === "error" ? "error" : undefined} reason={stripeParam === "error" ? reason?.slice(0, 300) : undefined} />
       )}
+      <LaborCostCard initialCents={costSettings?.labor_hourly_cost_cents ?? null} lang={lang} />
       <RemindersToggle initial={profile.reminders_enabled === true} lang={lang} />
       <SavedPrices initial={prices.map(({ id, name, rate_cents }) => ({ id, name, rate_cents }))} lang={lang} />
       <div className="card">
