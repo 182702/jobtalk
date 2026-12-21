@@ -49,6 +49,7 @@ const SIZES = [
         if (navRect) {
           for (const el of document.querySelectorAll('button, a[href], label.btn, input:not([type=file]), select, textarea')) {
             if (nav.contains(el)) continue; // the bar's own controls
+            if (el.closest('details:not([open])')) continue; // folded section: not on screen, so not reachable
             const r = el.getBoundingClientRect(); if (!r.width || !r.height || el.offsetParent === null) continue;
             if (r.bottom <= navRect.top || r.top >= navRect.bottom) continue; // not vertically under the bar
             // The part of the control above the bar must be wide enough to tap and must be the control itself.
