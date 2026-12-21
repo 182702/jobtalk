@@ -24,6 +24,7 @@ PORTS="3100 3123"
 PASS=0; FAIL=0; RESULTS=()
 
 export VBP_SANDBOX_CONFIRM=1 VBP_SANDBOX_DIR="$SANDBOX_DIR" VBP_APP="$APP" VBP_OUT="$OUT" VBP_BUILD_DIR="$BUILD"
+mkdir -p "$OUT"
 export PATH="$NODE_BIN_DIR:$PATH"
 
 step() { echo; echo "== $1"; }
@@ -51,7 +52,7 @@ docker exec -i supabase_db_jobtalk psql -U postgres -d postgres -v ON_ERROR_STOP
 step "build from committed HEAD"
 rm -rf "$BUILD" && mkdir -p "$BUILD"
 git -C "$REPO" archive HEAD | tar -x -C "$BUILD"
-ln -s "$REPO/node_modules" "$BUILD/node_modules"
+cp -al "$REPO/node_modules" "$BUILD/node_modules"  # hard links keep Next/Turbopack inside its root
 cp "${ENV_FILE:?set ENV_FILE to the sandbox .env.local (localhost values only)}" "$BUILD/.env.local"
 (cd "$BUILD" && node node_modules/next/dist/bin/next build) >"$OUT/build.log" 2>&1; record "build" $?
 

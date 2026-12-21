@@ -2,10 +2,10 @@
 const { assertSandbox } = require('./guard.cjs'); assertSandbox(process.env.VBP_APP || 'http://127.0.0.1:3123');
 const fs = require('fs');
 const S = process.env.VBP_OUT;
-const API = fs.readFileSync(S + '/e2e-sandbox/api_url.txt', 'utf8').trim();
+const API = fs.readFileSync(process.env.VBP_SANDBOX_DIR + '/api_url.txt', 'utf8').trim();
 const env = Object.fromEntries(fs.readFileSync(process.env.VBP_BUILD_DIR + '/.env.local', 'utf8').split('\n').filter(l => l.includes('=')).map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)]; }));
 const ANON = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const SVC = fs.readFileSync(S + '/e2e-sandbox/svc_key.txt', 'utf8').trim();
+const SVC = fs.readFileSync(process.env.VBP_SANDBOX_DIR + '/svc_key.txt', 'utf8').trim();
 const PASS = 'Fictional-Pass-123';
 const USERS = { A: { id: 'b3368148-ede1-4b62-bee5-516c91898fa2', email: null }, B: { id: '78fd7671-61c0-4a26-b1e6-5532c56fd57a', email: null } };
 const { execSync } = require('child_process');
