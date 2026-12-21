@@ -88,7 +88,7 @@ fi
 # 5. Browser and API suites, fixtures reset before each one.
 reset() { docker exec -i supabase_db_jobtalk psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < "$REPO/tests/sandbox/reset-fixtures.sql" >/dev/null 2>&1; }
 # SUITES may be overridden to run a subset while iterating; the full run uses the default list.
-SUITES="${SUITES:-e2e-costs.e2e.cjs safety.e2e.cjs fix-resubmit.e2e.cjs reload-mid-upload.e2e.cjs offline.e2e.cjs offline2.e2e.cjs offline3.e2e.cjs offline4.e2e.cjs offline-auth.e2e.cjs offline-trust.e2e.cjs upload-authorization.e2e.cjs receipt-links.cjs}"
+SUITES="${SUITES:-e2e-costs.e2e.cjs safety.e2e.cjs fix-resubmit.e2e.cjs reload-mid-upload.e2e.cjs offline.e2e.cjs offline2.e2e.cjs offline3.e2e.cjs offline4.e2e.cjs offline-auth.e2e.cjs offline-trust.e2e.cjs upload-authorization.e2e.cjs mobile-signing.e2e.cjs receipt-links.cjs}"
 for s in $SUITES; do
   step "suite $s"
   reset
