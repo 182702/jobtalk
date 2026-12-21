@@ -110,9 +110,10 @@ async function runSyncOnce(deps: SyncDeps): Promise<SyncResult> {
       connectionLost = true;
       break;
     }
-    if (res.status === 503) {
+    // 503: server unreachable. 423: signing mode is on (the draft waits until the owner signs in again).
+    if (res.status === 503 || res.status === 423) {
       // Sign-in could not be checked (outage). Nothing was saved: keep the draft to send again later.
-      await repo.updateItem({ ...sending, status: "pending", lastError: "auth-unavailable" });
+      await repo.updateItem({ ...sending, status: "pending", lastError: res.status === 423 ? "signing-locked" : "auth-unavailable" });
       connectionLost = true;
       break;
     }

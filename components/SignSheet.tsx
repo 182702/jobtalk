@@ -23,12 +23,15 @@ export function SignSheet({
   uiLang,
   onDone,
   onCancel,
+  inline = false,
 }: {
   invoice: InvoiceWithItems;
   kind: SignatureKind;
   uiLang: UiLang;
   onDone: () => void;
   onCancel: () => void;
+  /** Dedicated signing page: rendered in the page flow, not as an overlay. */
+  inline?: boolean;
 }) {
   const L = t(invoice.language);
   const T = translator(uiLang);
@@ -59,13 +62,14 @@ export function SignSheet({
     };
     setup();
     window.addEventListener("resize", setup);
+    if (inline) return () => window.removeEventListener("resize", setup);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("resize", setup);
       document.body.style.overflow = prevOverflow;
     };
-  }, []);
+  }, [inline]);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -128,8 +132,8 @@ export function SignSheet({
 
   // Rendered at the top of the page, above the app bar and bottom tabs. Inside the page's
   // animated container it would be painted underneath them, so the customer could tap them.
-  return createPortal(
-    <div className="signSheet" role="dialog" aria-modal="true" aria-labelledby="sign-title" lang={invoice.language === "es" ? "es" : "en"}>
+  const sheet = (
+    <div className={inline ? "signSheet signSheetPage" : "signSheet"} role="dialog" aria-modal="true" aria-labelledby="sign-title" lang={invoice.language === "es" ? "es" : "en"}>
       <div className="signInner">
         <h2 id="sign-title">{L.signTitle[kind]}</h2>
         <p className="signStatement">{L.signStatement[kind]}</p>
@@ -169,7 +173,7 @@ export function SignSheet({
           </button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+  return inline ? sheet : createPortal(sheet, document.body);
 }

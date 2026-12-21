@@ -1,6 +1,7 @@
-// Mobile layout and customer-signing privacy checks. LOCAL SANDBOX ONLY (guard.cjs enforces it).
-// PASS/FAIL lines are mandatory checks. FINDING lines are observed behaviour that is not yet
-// fixed (signing-screen exposure). They are printed with evidence and do not change the exit code.
+// Mobile layout and customer-signing privacy. LOCAL SANDBOX ONLY (guard.cjs enforces it).
+// Every check is mandatory. The customer's signing screen must hold no private data after
+// refresh, Back, reopened tabs, typed URLs, cancellation or completion, and leaving signing
+// mode needs the contractor's password.
 const { assertSandbox } = require('./guard.cjs'); assertSandbox(process.env.VBP_APP || 'http://127.0.0.1:3123');
 const { chromium } = require(process.env.PW_PATH || '/opt/node-tools/node_modules/playwright');
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
@@ -11,9 +12,9 @@ const SVC = fs.readFileSync(path.join(D, 'svc_key.txt'), 'utf8').trim();
 const H = { apikey: SVC, Authorization: 'Bearer ' + SVC, 'Content-Type': 'application/json' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const res = []; const ok = (c, m) => { res.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m); };
-const finding = (m) => console.log('FINDING ' + m);
-const rest = async (p, init = {}) => (await fetch(API + '/rest/v1/' + p, { ...init, headers: { ...H, ...(init.headers || {}) } }));
+const rest = (p, init = {}) => fetch(API + '/rest/v1/' + p, { ...init, headers: { ...H, ...(init.headers || {}) } });
 async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; }
+const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Receipt photos|Customer signature|Profit|Mobile Customer|Other Customer/;
 
 (async () => {
   const email = 'mob' + crypto.randomBytes(4).toString('hex') + '@example.com';
@@ -22,97 +23,124 @@ async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() -
   const p = await ctx.newPage();
   const pageErrors = []; p.on('pageerror', (e) => pageErrors.push(e.message));
 
-  // Fictional account A, one invoice with private costs and a receipt row.
+  // Fictional account A with one invoice, a private cost and a receipt row, and a second invoice
+  // for another customer (so the customer list would show a name if it were reachable).
   await p.goto(B + '/signup'); await p.fill('#email', email); await p.fill('#password', 'password123');
   await p.click('button[type=submit]'); await p.waitForURL('**/start', { timeout: 20000 });
   let uid = null; await until(async () => { const r = await (await rest('profiles?select=id&email=eq.' + email)).json(); if (r[0]) uid = r[0].id; return !!uid; });
   await rest('profiles?id=eq.' + uid, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ business_name: 'Fixture Works', hourly_rate_cents: 8500, tax_rate_bps: 0 }) });
-  const invId = crypto.randomUUID();
-  const inv = await rest('invoices', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ id: invId, user_id: uid, number: 7000 + Math.floor(Math.random() * 900), customer_name: 'Mobile Customer', customer_email: 'mobile.customer@example.com', issued_on: '2026-12-20', status: 'unpaid', subtotal_cents: 100000, tax_rate_bps: 0, tax_cents: 0, total_cents: 100000, public_token: 'mb-' + crypto.randomBytes(6).toString('hex'), doc_type: 'invoice', language: 'en', reminders_sent: 0, view_count: 0, reminders_off: false }) });
-  if (!inv.ok) { console.log('FAIL seed invoice ' + inv.status); process.exit(1); }
-  const expId = crypto.randomUUID();
-  await rest('job_expenses', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ id: expId, user_id: uid, invoice_id: invId, kind: 'material', description: 'Secret supplier copper', amount_cents: 42000 }) });
-  await rest('job_receipts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, invoice_id: invId, expense_id: expId, storage_path: uid + '/' + crypto.randomUUID() + '.jpg', bytes: 1000, mime: 'image/jpeg' }) });
+  const mkInv = async (name, number) => { const id = crypto.randomUUID(); const r = await rest('invoices', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ id, user_id: uid, number, customer_name: name, customer_email: name.replace(/ /g, '.').toLowerCase() + '@example.com', issued_on: '2026-12-20', status: 'unpaid', subtotal_cents: 100000, tax_rate_bps: 0, tax_cents: 0, total_cents: 100000, public_token: 'mb-' + crypto.randomBytes(6).toString('hex'), doc_type: 'invoice', language: 'en', reminders_sent: 0, view_count: 0, reminders_off: false }) }); if (!r.ok) throw new Error('seed ' + r.status); return id; };
+  const invId = await mkInv('Mobile Customer', 7000 + Math.floor(Math.random() * 900));
+  await mkInv('Other Customer', 7950 + Math.floor(Math.random() * 40));
+  await rest('job_expenses', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, invoice_id: invId, kind: 'material', description: 'Secret supplier copper', amount_cents: 42000 }) });
+  await rest('job_receipts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, invoice_id: invId, storage_path: uid + '/' + crypto.randomUUID() + '.jpg', bytes: 1000, mime: 'image/jpeg' }) });
 
-  // ---- Layout checks on the invoice page (phone widths) ----
+  // ---- Layout (phone widths) ----
   for (const width of [360, 390]) {
     await p.setViewportSize({ width, height: 780 });
-    await p.goto(B + '/invoices/' + invId); await p.waitForSelector('text=Job costs (private)', { timeout: 20000 });
-    await sleep(400);
+    await p.goto(B + '/invoices/' + invId); await p.waitForSelector('text=Job costs (private)', { timeout: 20000 }); await sleep(400);
     const amounts = await p.evaluate(() => [...document.querySelectorAll('.stat b, .jobAmt')].map((el) => {
-      const cs = getComputedStyle(el); const fs = parseFloat(cs.fontSize);
+      const fs = parseFloat(getComputedStyle(el).fontSize);
       return { t: el.textContent, h: el.getBoundingClientRect().height, fs, overflow: el.scrollWidth > el.parentElement.clientWidth + 1 || el.getBoundingClientRect().right > el.closest('.card, .stat, li').getBoundingClientRect().right + 1 };
     }));
     ok(amounts.length >= 3 && amounts.every((a) => a.h < a.fs * 1.8), `${width}px: every money amount is on one line (${amounts.map((a) => `${a.t} h=${Math.round(a.h)} fs=${a.fs}`).join('; ')})`);
     ok(amounts.every((a) => !a.overflow), `${width}px: no money amount overflows its card`);
-
-    const cam = await p.evaluate(() => { const i = document.querySelector('input[capture=environment]'); const l = i && i.closest('label'); if (!l) return null; const r = l.getBoundingClientRect(); return { h: r.height, w: r.width, text: l.innerText.trim() }; });
+    const cam = await p.evaluate(() => { const i = document.querySelector('input[capture=environment]'); const l = i && i.closest('label'); if (!l) return null; return { h: l.getBoundingClientRect().height, text: l.innerText.trim() }; });
     ok(cam && cam.h >= 44 && /Take photo|Tomar foto/.test(cam.text), `${width}px: clear camera button "Take photo" is at least 44px tall (${cam ? cam.h : 'missing'})`);
-
-    // Bottom navigation: at the bottom of the page the last content must sit above the tab bar.
-    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await sleep(300);
-    const nav = await p.evaluate(() => {
-      const bar = document.querySelector('.tabbar').getBoundingClientRect();
-      const main = document.querySelector('main');
-      const last = [...main.children].filter((c) => c.getBoundingClientRect().height > 0).pop().getBoundingClientRect();
-      return { barTop: bar.top, lastBottom: last.bottom };
-    });
-    ok(nav.lastBottom <= nav.barTop + 1, `${width}px: bottom navigation does not cover the last content at the end of the page (content ends ${Math.round(nav.lastBottom)}, bar starts ${Math.round(nav.barTop)})`);
+    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await sleep(300);
+    const nav = await p.evaluate(() => { const bar = document.querySelector('.tabbar').getBoundingClientRect(); const last = [...document.querySelector('main').children].filter((c) => c.getBoundingClientRect().height > 0).pop().getBoundingClientRect(); return { barTop: bar.top, lastBottom: last.bottom }; });
+    ok(nav.lastBottom <= nav.barTop + 1, `${width}px: bottom navigation does not cover the last content at the end of the page`);
+    const fb = await p.evaluate(() => ({ top: getComputedStyle(document.querySelector('.fbTop')).display, float: getComputedStyle(document.querySelector('.fbBtn')).display }));
+    ok(fb.top !== 'none' && fb.float === 'none', `${width}px: feedback button is in the top bar (top=${fb.top}, floating=${fb.float})`);
   }
-
-  // ---- Customer signing privacy (phone width 360) ----
+  await p.setViewportSize({ width: 1024, height: 800 }); await p.goto(B + '/invoices/' + invId); await sleep(400);
+  const wide = await p.evaluate(() => ({ top: getComputedStyle(document.querySelector('.fbTop')).display, float: getComputedStyle(document.querySelector('.fbBtn')).display }));
+  ok(wide.float !== 'none' && wide.top === 'none', `1024px: feedback stays as the floating button (top=${wide.top}, floating=${wide.float})`);
   await p.setViewportSize({ width: 360, height: 780 });
-  const sigCount = async () => { const r = await (await rest('invoice_signatures?select=id&invoice_id=eq.' + invId)).json(); return r.length; };
-  const sheetOpen = () => p.evaluate(() => !!document.querySelector('.signSheet'));
-  const openSheet = async (label = 'Approve (before the job)') => { await p.goto(B + '/invoices/' + invId); await p.waitForSelector('text=Job costs (private)'); await p.click(`button:has-text("${label}")`); await p.waitForSelector('.signSheet'); };
 
-  await openSheet();
-  // Scrolling: the sheet covers the whole screen; the private section underneath is not reachable.
-  const coverage = await p.evaluate(() => {
-    const heading = [...document.querySelectorAll('h3, h2, p')].find((e) => /Job costs \(private\)/.test(e.textContent || ''));
-    const r = heading ? heading.getBoundingClientRect() : null;
-    const hit = r ? document.elementFromPoint(r.left + 5, r.top + 5) : null;
-    const hits = [[4, 4], [180, 300], [350, 770], [180, 770]].map(([x, y]) => { const el = document.elementFromPoint(x, y); return { x, y, inSheet: !!(el && el.closest('.signSheet')), what: el ? (el.className && el.className.baseVal === undefined ? el.className : el.tagName) + '' : 'none' }; });
-    const pts = hits.every((h) => h.inSheet); const blocked = hits.filter((h) => !h.inSheet);
-    const offscreen = !r || r.bottom < 0 || r.top > innerHeight;
-    return { headingCovered: offscreen || !!(hit && hit.closest('.signSheet')), pts, blocked, top: r && Math.round(r.top) };
-  });
-  ok(coverage.headingCovered && coverage.pts, 'signing: the sheet covers the screen, so the private job-cost section is not visible or tappable beneath it ' + JSON.stringify(coverage.blocked));
-  const beforeY = await p.evaluate(() => window.scrollY);
-  await p.mouse.move(180, 400); await p.mouse.wheel(0, 800); await sleep(300);
-  const afterY = await p.evaluate(() => window.scrollY); const stillOpen = await sheetOpen();
-  ok(afterY === beforeY && stillOpen, `signing: scrolling on the sheet does not scroll the page underneath (scrollY ${beforeY} -> ${afterY}, sheet open ${stillOpen})`);
-  const sheetText = await p.evaluate(() => document.querySelector('.signSheet').innerText);
-  ok(!/Secret supplier copper|Recorded costs|Profit|Receipt photos|Job costs/.test(sheetText), 'signing: the sheet text contains no costs, profit or receipts');
+  // ---- Customer signing privacy ----
+  const sigCount = async () => (await (await rest('invoice_signatures?select=id&invoice_id=eq.' + invId)).json()).length;
+  const bodyText = () => p.evaluate(() => document.body.innerText);
+  const isLock = () => p.evaluate(() => location.pathname === '/signing-lock');
+  const startSigning = async (label) => {
+    await p.goto(B + '/invoices/' + invId); await p.waitForSelector('text=Job costs (private)');
+    await p.click(`button:has-text("${label}")`);
+    await p.waitForURL('**/invoices/' + invId + '/sign', { timeout: 15000 }); await p.waitForSelector('.signPage');
+  };
+  const unlockWith = async (password) => {
+    await p.goto(B + '/signing-lock'); await p.fill('#lock-password', password);
+    await p.click('button[type=submit]');
+  };
 
-  // Cancellation.
-  await p.click('.signCancel'); await sleep(300);
-  ok(!(await sheetOpen()) && (await sigCount()) === 0, 'signing: cancel closes the sheet and saves no signature');
+  await startSigning('Approve (before the job)');
+  ok(await p.evaluate(() => !!document.querySelector('.signPage canvas.signPad')), 'signing: the customer screen is its own page with the signing pad');
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector('.topbar')).display === 'none' && getComputedStyle(document.querySelector('.tabbar')).display === 'none'), 'signing: app bar and tabs are hidden on the customer screen');
+  ok(!PRIVATE.test(await bodyText()), 'signing: the customer screen has no costs, profit, receipts, signature list or other customers');
+  // Refresh: stays on the signing page, still no private data.
+  await p.reload(); await p.waitForSelector('.signPage', { timeout: 15000 });
+  ok(!PRIVATE.test(await bodyText()) && (await p.evaluate(() => location.pathname.endsWith('/sign'))), 'refresh while signing: stays on the customer screen with no private data');
+  // Direct navigation to private pages and the API: refused while signing mode is on.
+  for (const path of ['/invoices/' + invId, '/invoices', '/customers', '/settings', '/leads']) {
+    await p.goto(B + path); await sleep(500);
+    const r = await p.evaluate(() => ({ path: location.pathname, text: document.body.innerText }));
+    ok(r.path === '/signing-lock' && !PRIVATE.test(r.text) && !/Other Customer/.test(r.text), `direct navigation to ${path} while signing: sent to the lock page, no private data`);
+  }
+  const apiStatus = await p.evaluate(async (id) => ({
+    invoices: (await fetch('/api/invoices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status,
+    offline: (await fetch('/api/offline-check', { method: 'POST' })).status,
+    ownSignature: (await fetch(`/api/invoices/${id}/signatures`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status,
+  }), invId);
+  ok(apiStatus.invoices === 423, `signing: creating an invoice over the API is refused while locked (status ${apiStatus.invoices})`);
+  ok(apiStatus.offline === 200, `signing: the sign-in check still answers, so offline trust is not reset (status ${apiStatus.offline})`);
+  ok(apiStatus.ownSignature !== 423, `signing: the customer's own signature request is not blocked by the lock (status ${apiStatus.ownSignature})`);
 
-  // Completion.
-  await openSheet();
+  // Browser back from the customer screen returns to the invoice page, which is locked.
+  await p.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {}); await sleep(700);
+  ok((await isLock()) && !PRIVATE.test(await bodyText()), 'browser back while signing: lands on the lock page, no private data');
+  // Reopened tab: a new page in the same browser context is still locked.
+  const p2 = await ctx.newPage(); await p2.goto(B + '/invoices/' + invId); await sleep(700);
+  ok((await p2.evaluate(() => location.pathname)) === '/signing-lock' && !PRIVATE.test(await p2.evaluate(() => document.body.innerText)), 'reopened tab: still locked, no private data');
+  // A new browser session with only the cookies is locked too (the lock is held server-side).
+  const cookies = await ctx.cookies(); const ctx2 = await browser.newContext({ viewport: { width: 360, height: 780 } }); await ctx2.addCookies(cookies);
+  const p3 = await ctx2.newPage(); await p3.goto(B + '/invoices'); await sleep(700);
+  ok((await p3.evaluate(() => location.pathname)) === '/signing-lock', 'new browser session with the same cookies: still locked');
+  await ctx2.close(); await p2.close();
+
+  // Cancellation: back to the lock page; no signature saved.
+  await startSigning('Approve (before the job)');
+  await p.click('button:has-text("Cancel")'); await p.waitForURL('**/signing-lock', { timeout: 15000 });
+  ok((await sigCount()) === 0 && !PRIVATE.test(await bodyText()), 'cancel: returns to the lock page, no signature saved, no private data');
+
+  // Leaving signing mode needs the contractor's password: a wrong one is refused.
+  await unlockWith('not-the-password');
+  await p.waitForSelector('text=That password is not right.', { timeout: 10000 }).catch(() => {});
+  ok((await p.evaluate(() => location.pathname)) === '/signing-lock' && (await p.evaluate(() => document.body.innerText)).includes('That password is not right.'), 'leaving signing mode: a wrong password is refused and the phone stays locked');
+  await p.goto(B + '/invoices/' + invId); await sleep(500);
+  ok((await p.evaluate(() => location.pathname)) === '/signing-lock', 'leaving signing mode: a refused password does not open private pages');
+
+  // Completion: sign on the customer screen, then the phone returns to the lock page.
+  await startSigning('Approve (before the job)');
   const box = await (await p.$('canvas.signPad')).boundingBox();
   await p.mouse.move(box.x + 20, box.y + 30); await p.mouse.down(); await p.mouse.move(box.x + 120, box.y + 60, { steps: 6 }); await p.mouse.up();
   await p.fill('#signer', 'Mobile Customer');
   await p.click('.signOk');
-  ok(await until(async () => !(await sheetOpen()) && (await sigCount()) === 1), 'signing: completing with a drawn signature saves exactly one signature and closes the sheet');
+  ok(await until(async () => (await p.evaluate(() => location.pathname)) === '/signing-lock' && (await sigCount()) === 1), 'completion: exactly one signature is saved and the phone returns to the lock page');
+  ok(!PRIVATE.test(await bodyText()) && (await bodyText()).includes('Signature saved'), 'completion: the lock page shows only the saved message');
+  await p.goto(B + '/invoices/' + invId); await sleep(500);
+  ok((await p.evaluate(() => location.pathname)) === '/signing-lock', 'completion does not unlock: private pages stay refused');
 
-  // Browser back and refresh while signing (the approve button now reads Approved, so use Work complete).
-  await openSheet('Work complete (after the job)');
-  await p.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {}); await sleep(800);
-  const afterBack = await p.evaluate(() => ({ url: location.pathname, text: document.body.innerText }));
-  if (/Job costs \(private\)|Secret supplier copper|Recorded costs/.test(afterBack.text) || /\/invoices\/[0-9a-f-]+$/.test(afterBack.url)) finding(`signing + browser back lands on ${afterBack.url} (private job costs or invoice detail visible: ${/Job costs \(private\)/.test(afterBack.text)})`);
-  else finding(`signing + browser back lands on ${afterBack.url}`);
-  await openSheet('Work complete (after the job)');
-  await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(800);
-  const afterRefresh = await p.evaluate(() => ({ sheet: !!document.querySelector('.signSheet'), private: /Job costs \(private\)/.test(document.body.innerText), costs: /Secret supplier copper/.test(document.body.innerText) }));
-  finding(`signing + refresh: sheet open=${afterRefresh.sheet}; contractor's private job costs visible=${afterRefresh.private}; expense text visible=${afterRefresh.costs}`);
+  // Leaving signing mode with the right password restores private access.
+  await unlockWith('password123');
+  ok(await until(async () => (await p.evaluate(() => location.pathname)) === '/invoices', 15000), 'correct password: leaves signing mode and opens the invoice list');
+  await p.goto(B + '/invoices/' + invId); await p.waitForSelector('text=Job costs (private)', { timeout: 15000 });
+  ok(true, 'after re-authentication: private job costs are back for the contractor');
+  await p.goto(B + '/invoices/' + invId + '/sign'); await sleep(500);
+  ok((await p.evaluate(() => location.pathname)) === '/invoices/' + invId, 'after re-authentication: the customer screen is not reachable without a new signing lock');
 
   ok(pageErrors.length === 0, 'no page errors during the layout and signing checks ' + JSON.stringify(pageErrors.slice(0, 2)));
-  fs.writeFileSync(path.join(OUT, 'mobile-signing-summary.txt'), `${res.filter(Boolean).length}/${res.length} checks passed\n`);
-  await browser.close();
   const passed = res.filter(Boolean).length;
+  fs.writeFileSync(path.join(OUT, 'mobile-signing-summary.txt'), `${passed}/${res.length} checks passed\n`);
+  await browser.close();
   console.log(`${passed}/${res.length} checks passed`);
   process.exit(passed === res.length ? 0 : 1);
 })().catch((e) => { console.log('FAIL suite error: ' + e.message); process.exit(1); });

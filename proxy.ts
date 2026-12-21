@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { authCookieOptions } from "@/lib/supabase/cookies";
+import { LOCK_API_STATUS, lockAllows } from "@/lib/signing-lock";
 
 // Pages that need a signed-in user.
 const PROTECTED = ["/start", "/new", "/invoices", "/leads", "/customers", "/settings", "/billing", "/admin"];
@@ -34,6 +35,25 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
+
+  // Signing mode: while an invoice is handed to a customer, only its signing screen and a few
+  // non-private routes are reachable. A failed lookup also locks (fails closed); the lock page
+  // is the one place still reachable then, so the lock can never redirect into itself.
+  if (user) {
+    const { data: lock, error: lockError } = await supabase.from("signing_locks").select("invoice_id").maybeSingle();
+    const allowed = lockError
+      ? path === "/signing-lock"
+      : !lock || lockAllows(request.method, path, lock.invoice_id);
+    if (!allowed) {
+      if (path.startsWith("/api/")) {
+        return NextResponse.json({ error: "Signing mode is on. Sign in again on this phone to continue." }, { status: LOCK_API_STATUS });
+      }
+      const url = request.nextUrl.clone();
+      url.pathname = "/signing-lock";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
   if (!user && PROTECTED.some((p) => path === p || path.startsWith(p + "/"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

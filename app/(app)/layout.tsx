@@ -37,6 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="topActions">
             {user ? (
               <>
+                <FeedbackButton lang={lang} placement="top" />
                 <LangSwitch lang={lang} />
                 <SignOutForm lang={lang} userId={user.id} className="navOut">
                   <button type="submit" className="iconBtn" aria-label={T("Log out")} title={T("Log out")}>
@@ -59,7 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       {children}
-      {user && <FeedbackButton lang={lang} />}
+      {user && <FeedbackButton lang={lang} placement="float" />}
       {user && prof && (
         <OfflineSync userId={user.id} hourlyRateCents={prof.hourly_rate_cents ?? 0} taxRateBps={prof.tax_rate_bps ?? 0} />
       )}

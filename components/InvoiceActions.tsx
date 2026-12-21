@@ -7,7 +7,6 @@ import { InvoiceView } from "@/components/InvoiceView";
 import { LocalTime } from "@/components/LocalTime";
 import { PaymentsCard } from "@/components/PaymentsCard";
 import { QrSheet } from "@/components/QrSheet";
-import { SignSheet } from "@/components/SignSheet";
 import { invoiceLang } from "@/lib/i18n";
 import { businessName, isEstimate, missingPriceCount } from "@/lib/invoice";
 import { MAX_REMINDERS, nextReminderAt } from "@/lib/reminders";
@@ -32,7 +31,6 @@ export function InvoiceActions({
   const T = translator(uiLang);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [signing, setSigning] = useState<SignatureKind | null>(null);
   const [showQr, setShowQr] = useState(false);
   const signatures = invoice.signatures ?? [];
   const signed = (k: SignatureKind) => signatures.some((s) => s.kind === k);
@@ -118,10 +116,17 @@ export function InvoiceActions({
     setEditing(true);
   }
 
-  function startSigning(k: SignatureKind) {
+  async function startSigning(k: SignatureKind) {
     setMsg({});
     if (missing > 0) return setMsg({ err: T("Add all prices before your customer signs.") });
-    setSigning(k);
+    // The server locks this account to the invoice's signing page before the customer sees it.
+    const res = await fetch("/api/signing/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ invoiceId: invoice.id, kind: k }),
+    });
+    if (!res.ok) return setMsg({ err: T("Couldn't start signing. Try again.") });
+    router.push(`/invoices/${invoice.id}/sign`);
   }
 
   async function removeSignature(k: SignatureKind) {
@@ -149,22 +154,6 @@ export function InvoiceActions({
         business={businessName(profile, "")}
         closeLabel={T("Close")}
         onClose={() => setShowQr(false)}
-      />
-    );
-  }
-
-  if (signing) {
-    return (
-      <SignSheet
-        invoice={invoice}
-        kind={signing}
-        uiLang={uiLang}
-        onCancel={() => setSigning(null)}
-        onDone={() => {
-          setSigning(null);
-          setMsg({ ok: T("Signature saved.") });
-          router.refresh();
-        }}
       />
     );
   }

@@ -509,3 +509,17 @@ body:has(.appShell[data-theme="light"]) { background: #f3f1ec; color: #101114; }
 .receiptActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
 .camBtn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 700; font-size: 16px; cursor: pointer; }
 .camBtn.alt { background: var(--surface2); color: var(--ink); border: 1px solid var(--line); }
+
+/* Feedback: a top-bar button on phones, the floating button on wider screens. */
+.fbTop { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 99px; background: var(--surface2); border: 1px solid var(--line2); font-size: 18px; cursor: pointer; padding: 0; }
+@media (min-width: 860px) { .fbTop { display: none; } }
+@media (max-width: 859px) { .fbBtn { display: none !important; } }
+
+/* Signing page and lock page: the customer sees only the sign sheet, no app chrome. */
+body:has(.signPage) .topbar, body:has(.signPage) .tabbar, body:has(.signPage) .fbBtn, body:has(.signPage) .fbTop { display: none !important; }
+body:has(.lockPage) .fbBtn, body:has(.lockPage) .fbTop { display: none !important; }
+.signSheetPage { position: static; min-height: 100vh; overflow: visible; }
+.signPage { max-width: 560px; margin: 0 auto; padding: 16px; }
+.lockPage { max-width: 440px; margin: 0 auto; padding: 24px 16px; }
+.lockCard { display: flex; flex-direction: column; gap: 12px; }
+.lockCard form { display: flex; flex-direction: column; gap: 10px; }

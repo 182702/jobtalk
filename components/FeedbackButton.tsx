@@ -12,7 +12,7 @@ const MOODS: { value: Mood; emoji: string; label: string }[] = [
 ];
 
 /** Floating "Feedback" button for signed-in contractors. Hidden on the landing page and customer links. */
-export function FeedbackButton({ lang }: { lang: UiLang }) {
+export function FeedbackButton({ lang, placement = "float" }: { lang: UiLang; placement?: "float" | "top" }) {
   const T = translator(lang);
   const path = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
@@ -61,9 +61,17 @@ export function FeedbackButton({ lang }: { lang: UiLang }) {
 
   return (
     <>
-      <button type="button" className="fbBtn alt noprint" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={T("Send feedback")} title={T("Send feedback")}>
+      {/* Phones: the top bar button. Wider screens: the floating button. CSS shows one of the two. */}
+      <button
+        type="button"
+        className={placement === "top" ? "fbTop noprint" : "fbBtn alt noprint"}
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-label={T("Send feedback")}
+        title={T("Send feedback")}
+      >
         <span aria-hidden="true">💬</span>
-        <span className="fbLabel">{T("Feedback")}</span>
+        {placement === "float" && <span className="fbLabel">{T("Feedback")}</span>}
       </button>
       {open && (
         <div className="fbBackdrop" onClick={close}>
