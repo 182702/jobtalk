@@ -43,11 +43,21 @@ Migration file: `supabase/migrations/0018_job_costs.sql`. It has been amended in
 | 9 | `storage.objects` policies | Owner-only read, upload and delete, keyed on the first path segment (`auth.uid()`). No update policy, so files cannot be overwritten. | OK | Verified in RLS suite (cross-user list and upload blocked). |
 | 10 | `on conflict (id) do update` on the bucket | Harmless. Production has no `receipts` bucket (preflight). | OK | — |
 | 11 | Delete protection | `invoice_id ... on delete restrict` on expenses and receipts. The app returns 409. The DB guard is the real protection. | OK | Verified (check 6). |
+| 13 | `job_expenses` update policy | An owner can move an expense to another of their invoices by a direct API update (`invoice_id` is not locked). Confirmed in sandbox at `dacfabe`: the expense moved while its receipt stayed on the old invoice. The app never does this (PUT keeps `invoice_id`), so it needs a direct API call. Proposed fix, tested in a rolled-back transaction: a BEFORE UPDATE trigger that rejects any change to `invoice_id` or `user_id`. **Not yet in the migration file; awaiting approval.** | Low | Open |
 | 12 | Customer-facing reads | None of the new tables is read by customer pages, PDFs, exports, emails, reminders or Stripe. Verified by code search and runtime checks. | OK | — |
 
 Not yet reviewed in this pass: the app code paths for `expense_id` on PUT (the app must send the same invoice's expense, which the new check now enforces). The `expense_id` update path should be tested after the amendment: an edit of an existing receipt should not change its expense link to another invoice.
 
 **Important:** the migration file changed in this review, so the sandbox RLS suite (16/16) is the only test of the new version. Re-run the full sandbox suite (`npx vitest run`, browser e2e, `e2e-costs`) against the amended file before any approval.
+
+## 2a. Sandbox test results at dacfabe (2026-12-21)
+
+All sandbox only. Node v26.15.1 build of `dacfabe`.
+
+- Typecheck, lint (0 errors, 8 pre-existing warnings), unit 129 passed / 14 skipped, HTTP 14/14.
+- Receipt link tests (cross-user, cross-invoice, updates, deletion protection, private storage): 27 of 28 pass. The one failure is finding 13.
+- Browser: `safety` 27/27, `e2e-costs` 40/40, `fix-resubmit` 11/11, `reload-mid-upload` 12/12, `offline` 18/18, `offline2` 27/27, `offline3` 20/20, `offline4` 9/9.
+- Note: these suites depend on fixture invoices and must run in order (`e2e-costs` before `safety`) with cost rows cleared first.
 
 ## 3. Preview environment review (read-only, names only, no values)
 
