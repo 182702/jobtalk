@@ -38,13 +38,25 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
   -- B has no lock row, so nothing of A's is visible to B.
   select count(*) into n from public.signing_locks where user_id = ua; ok := n = 0; assert ok, 'B cannot read A lock'; pass := pass + 1;
-  delete from public.signing_locks where user_id = ua;
-  get diagnostics n = row_count; ok := n = 0; assert ok, 'B cannot delete A lock'; pass := pass + 1;
+  begin
+    delete from public.signing_locks where user_id = ua;
+    ok := false;
+  exception when insufficient_privilege then ok := true; end;
+  assert ok, 'B cannot delete A lock'; pass := pass + 1;
 
-  -- 4. A can remove A's own lock (unlock path).
+  -- 4. A cannot remove A's own lock through the API either. Only the verified-password server route
+  --    (admin client) removes a lock, so a still-signed-in device cannot clear it without the password.
   perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  begin
+    delete from public.signing_locks where user_id = ua;
+    ok := false;
+  exception when insufficient_privilege then ok := true; end;
+  assert ok, 'A cannot delete own lock directly (no delete grant)'; pass := pass + 1;
+  reset role;
+  select count(*) into n from public.signing_locks where user_id = ua; ok := n = 1; assert ok, 'A own lock still present after direct delete attempt'; pass := pass + 1;
+  -- the admin path (service role, used only after a verified password) still removes it
   delete from public.signing_locks where user_id = ua;
-  get diagnostics n = row_count; ok := n = 1; assert ok, 'A can remove own lock'; pass := pass + 1;
+  get diagnostics n = row_count; ok := n = 1; assert ok, 'server path removes the lock'; pass := pass + 1;
 
   -- 5. Anon has no access.
   reset role;

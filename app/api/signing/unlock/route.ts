@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Leaves signing mode. The contractor must re-enter their password for this same account.
@@ -21,7 +22,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That password is not right." }, { status: 403 });
   }
 
-  const { error: delError } = await supabase.from("signing_locks").delete().eq("user_id", user.id);
+  // Only this route removes a lock: the owner's session has no delete right on signing_locks (migration 0019),
+  // so the lock can't be cleared without the password checked above. Scoped to this account's own row.
+  const { error: delError } = await createAdminClient().from("signing_locks").delete().eq("user_id", user.id);
   if (delError) return NextResponse.json({ error: "Couldn't leave signing mode. Try again." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

@@ -32,9 +32,11 @@ create policy signing_locks_owner_update on public.signing_locks
     and exists (select 1 from public.invoices i where i.id = invoice_id and i.user_id = auth.uid())
   );
 
+-- No delete policy and no delete grant for the signed-in owner. Only the server route that has
+-- verified the password (app/api/signing/unlock) removes a lock, with the admin client. If the owner's
+-- session could delete its own lock, a device still signed in could clear the lock without a password.
 drop policy if exists signing_locks_owner_delete on public.signing_locks;
-create policy signing_locks_owner_delete on public.signing_locks
-  for delete to authenticated using (user_id = auth.uid());
 
 revoke all on public.signing_locks from anon, public;
-grant select, insert, update, delete on public.signing_locks to authenticated;
+revoke delete on public.signing_locks from authenticated;
+grant select, insert, update on public.signing_locks to authenticated;
