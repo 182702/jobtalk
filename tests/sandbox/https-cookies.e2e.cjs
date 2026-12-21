@@ -4,6 +4,9 @@
 // app sees a real https host and must set Secure on the session cookie. The lifetime must stay
 // the library default (400 days). Nothing here touches a deployed site.
 const { assertSandbox } = require('./guard.cjs'); assertSandbox(process.env.VBP_APP || 'http://127.0.0.1:3123');
+// The sandbox routes outbound HTTPS through an agent proxy. That proxy must not see this local-only
+// host name, so the browser started by this suite is launched without the proxy variables.
+for (const v of ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy']) delete process.env[v];
 const { chromium } = require(process.env.PW_PATH || '/opt/node-tools/node_modules/playwright');
 const fs = require('fs'); const path = require('path'); const https = require('https'); const http = require('http');
 const crypto = require('crypto'); const { execFileSync } = require('child_process');
@@ -33,7 +36,8 @@ const proxy = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileS
 
 (async () => {
   await new Promise((r) => proxy.listen(TLS_PORT, '127.0.0.1', r));
-  const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${HOST} 127.0.0.1`] });
+  // --no-proxy-server: the sandbox's outbound proxy must not carry this local-only name.
+  const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${HOST} 127.0.0.1`, '--no-proxy-server'] });
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
   const p = await ctx.newPage();
   const base = `https://${HOST}:${TLS_PORT}`;

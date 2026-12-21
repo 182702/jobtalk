@@ -11,7 +11,7 @@ const API = fs.readFileSync(path.join(D, 'api_url.txt'), 'utf8').trim();
 const SVC = fs.readFileSync(path.join(D, 'svc_key.txt'), 'utf8').trim();
 const H = { apikey: SVC, Authorization: 'Bearer ' + SVC, 'Content-Type': 'application/json' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const res = []; const ok = (c, m) => { res.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m); };
+const res = []; let lastStep = 'start'; const ok = (c, m) => { res.push(!!c); lastStep = m; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const rest = (p, init = {}) => fetch(API + '/rest/v1/' + p, { ...init, headers: { ...H, ...(init.headers || {}) } });
 async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; }
 const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Receipt photos|Customer signature|Profit|Mobile Customer|Other Customer/;
@@ -21,7 +21,10 @@ const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Rec
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block' });
   const p = await ctx.newPage();
-  const pageErrors = []; p.on('pageerror', (e) => pageErrors.push(e.message + ' @' + (p.url() || '').replace(/[0-9a-f-]{36}/g, 'ID')));
+  // Vercel's analytics script is served only by Vercel; locally it is a 404 page. Stub it so the
+  // error check covers the app itself. (Only this one URL is stubbed.)
+  await ctx.route('**/_vercel/insights/script.js', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+  const pageErrors = []; p.on('pageerror', (e) => pageErrors.push(e.message + ' @' + (p.url() || '').replace(/[0-9a-f-]{36}/g, 'ID') + ' AFTER: ' + lastStep.slice(0, 120)));
 
   // Fictional account A with one invoice, a private cost and a receipt row, and a second invoice
   // for another customer (so the customer list would show a name if it were reachable).
