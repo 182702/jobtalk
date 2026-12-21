@@ -21,7 +21,7 @@ const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Rec
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block' });
   const p = await ctx.newPage();
-  const pageErrors = []; p.on('pageerror', (e) => pageErrors.push(e.message));
+  const pageErrors = []; p.on('pageerror', (e) => pageErrors.push(e.message + ' @' + (p.url() || '').replace(/[0-9a-f-]{36}/g, 'ID')));
 
   // Fictional account A with one invoice, a private cost and a receipt row, and a second invoice
   // for another customer (so the customer list would show a name if it were reachable).
@@ -106,8 +106,9 @@ const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Rec
   ok((await p3.evaluate(() => location.pathname)) === '/signing-lock', 'new browser session with the same cookies: still locked');
   await ctx2.close(); await p2.close();
 
-  // Cancellation: back to the lock page; no signature saved.
-  await startSigning('Approve (before the job)');
+  // Cancellation: back to the lock page; no signature saved. The lock is still held, so the
+  // customer screen is opened directly (it is the only page the lock allows for this invoice).
+  await p.goto(B + '/invoices/' + invId + '/sign'); await p.waitForSelector('.signPage', { timeout: 15000 });
   await p.click('button:has-text("Cancel")'); await p.waitForURL('**/signing-lock', { timeout: 15000 });
   ok((await sigCount()) === 0 && !PRIVATE.test(await bodyText()), 'cancel: returns to the lock page, no signature saved, no private data');
 
@@ -119,7 +120,7 @@ const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Rec
   ok((await p.evaluate(() => location.pathname)) === '/signing-lock', 'leaving signing mode: a refused password does not open private pages');
 
   // Completion: sign on the customer screen, then the phone returns to the lock page.
-  await startSigning('Approve (before the job)');
+  await p.goto(B + '/invoices/' + invId + '/sign'); await p.waitForSelector('.signPage', { timeout: 15000 });
   const box = await (await p.$('canvas.signPad')).boundingBox();
   await p.mouse.move(box.x + 20, box.y + 30); await p.mouse.down(); await p.mouse.move(box.x + 120, box.y + 60, { steps: 6 }); await p.mouse.up();
   await p.fill('#signer', 'Mobile Customer');

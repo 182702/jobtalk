@@ -20,6 +20,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const T = translator(lang);
   const theme = (await cookies()).get("vb_theme")?.value === "light" ? "light" : "dark";
   // Settings the offline voice screen needs (saved on the phone). Signed-out visitors skip this.
+  // While signing mode is on, the app's links and menus are not rendered at all: no links to
+  // private pages on the customer's screen, and nothing for the browser to prefetch.
+  const { data: lockRow } = user ? await supabase.from("signing_locks").select("invoice_id").maybeSingle() : { data: null };
+  const locked = !!lockRow;
   const { data: prof } = user ? await supabase.from("profiles").select("business_name, hourly_rate_cents, tax_rate_bps").eq("id", user.id).maybeSingle() : { data: null };
 
   return (
@@ -33,17 +37,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               VoiceBill <span>Pro</span>
             </span>
           </Link>
-          {user && <AppNav lang={lang} />}
+          {user && !locked && <AppNav lang={lang} />}
           <div className="topActions">
             {user ? (
               <>
-                <FeedbackButton lang={lang} placement="top" />
+                {!locked && <FeedbackButton lang={lang} placement="top" />}
                 <LangSwitch lang={lang} />
-                <SignOutForm lang={lang} userId={user.id} className="navOut">
-                  <button type="submit" className="iconBtn" aria-label={T("Log out")} title={T("Log out")}>
-                    <Icon name="logout" size={20} />
-                  </button>
-                </SignOutForm>
+                {!locked && (
+                  <SignOutForm lang={lang} userId={user.id} className="navOut">
+                    <button type="submit" className="iconBtn" aria-label={T("Log out")} title={T("Log out")}>
+                      <Icon name="logout" size={20} />
+                    </button>
+                  </SignOutForm>
+                )}
               </>
             ) : (
               <>
@@ -60,7 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       {children}
-      {user && <FeedbackButton lang={lang} placement="float" />}
+      {user && !locked && <FeedbackButton lang={lang} placement="float" />}
       {user && prof && (
         <OfflineSync userId={user.id} hourlyRateCents={prof.hourly_rate_cents ?? 0} taxRateBps={prof.tax_rate_bps ?? 0} />
       )}
