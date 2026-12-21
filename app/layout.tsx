@@ -32,11 +32,38 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
+const ORG_STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "VoiceBill Pro",
+      url: "https://voicebillpro.com",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "iOS, Android, Web",
+      description:
+        "Mobile invoicing, estimating, and job costing app for contractors that converts voice notes in English and Spanish into itemized invoices.",
+      founder: { "@id": "https://voicebillpro.com" },
+    },
+    {
+      "@type": "Person",
+      "@id": "https://voicebillpro.com",
+      name: "Isaac Elanzo",
+      jobTitle: "Founder",
+      worksFor: { "@type": "Organization", name: "VoiceBill Pro", url: "https://voicebillpro.com" },
+      address: { "@type": "PostalAddress", addressLocality: "Springdale", addressRegion: "AR", addressCountry: "US" },
+    },
+  ],
+};
+
 // Kept free of cookies and sign-in checks so the home page is pre-built and
 // served straight from the CDN. The app's top bar lives in app/(app)/layout.tsx.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${condensed.variable} ${money.variable}`}>
+      <head>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ORG_STRUCTURED_DATA) }} />
+      </head>
       <body>
         <TestBanner />
         {children}

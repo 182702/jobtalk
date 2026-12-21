@@ -238,6 +238,16 @@ export default function Landing() {
           </p>
         </section>
 
+        <section className={s.about} aria-labelledby="about-title">
+          <p className={s.eyebrow}>About</p>
+          <h2 id="about-title">About VoiceBill Pro</h2>
+          <p>
+            VoiceBill Pro is founded and run by <strong>Isaac Elanzo</strong> in Springdale, Arkansas. It is built for trades
+            contractors who would rather talk through a job than type out an invoice. Questions? Email{" "}
+            <a href="mailto:support@voicebillpro.com">support@voicebillpro.com</a>.
+          </p>
+        </section>
+
         <section id="pricing" className={s.priceBar}>
           <div className={s.amount}>
             $24<small> / month</small>
