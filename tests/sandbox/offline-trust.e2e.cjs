@@ -73,11 +73,13 @@ const draftAttempt = async (p, customer) => {
   await p.goto(B + '/new'); await p.waitForSelector('#offlineNote', { timeout: 15000 });
   await p.fill('#offlineNote', `Fixed the tap for ${customer}. 1 hour at $85.`);
   await p.click('button:has-text("Make invoice")');
-  await p.waitForFunction(() => document.querySelector('input[type=email]') || document.querySelector('[role=alert]'), null, { timeout: 15000 }).catch(() => {});
+  // Wait until the editor has its line items (or the refusal message), not just its first field.
+  await p.waitForFunction(() => document.querySelector('#r1') || document.querySelector('[role=alert]'), null, { timeout: 15000 }).catch(() => {});
+  await sleep(300);
   return p.evaluate(() => {
     const e = document.querySelector('input[type=email]');
     const alert = document.querySelector('[role=alert]');
-    const rate = document.querySelector('input[name=r1]');
+    const rate = document.querySelector('#r1');
     return { editor: !!e, email: e ? e.value : null, error: alert ? alert.innerText : '', rate: rate ? rate.value : null };
   });
 };
@@ -110,7 +112,7 @@ const saveDraft = async (ctx, p, expectQueue, { stayOffline = true } = {}) => {
     // ---- 1. Inside the window, session on the phone: legitimate offline invoice creation keeps working ----
     await ctx.setOffline(true);
     const inWindow = await draftAttempt(p, DANA);
-    ok(inWindow.editor && inWindow.email === DANA_EMAIL, 'window open + session: offline draft editor opens with the cached email (legitimate use kept)');
+    ok(inWindow.editor && inWindow.email === DANA_EMAIL, 'window open + session: offline draft editor opens with the cached email (legitimate use kept) ' + JSON.stringify(inWindow));
     ok(await saveDraft(ctx, p, 1), 'window open + session: draft saved on the phone (queue 1)');
     const afterSave1 = await readPhone(p);
     ok(afterSave1.queue.length === 1 && afterSave1.queue[0].owner === idA, 'window open + session: the saved draft belongs to account A');
@@ -129,7 +131,7 @@ const saveDraft = async (ctx, p, expectQueue, { stayOffline = true } = {}) => {
     const expiredDraft = await draftAttempt(p, DANA);
     ok(expiredDraft.editor && expiredDraft.email === '', 'expiry: a new draft does NOT get the cached customer email (was RISK-OBSERVED)');
     ok(expiredDraft.editor, 'expiry + session: offline drafting still works for the legitimate owner (kept as approved)');
-    ok(expiredDraft.rate === '85.00', 'expiry + session: offline draft is priced from the saved hourly rate (got ' + expiredDraft.rate + ')');
+    ok(expiredDraft.rate === '85.00', 'expiry + session: offline draft is priced from the saved hourly rate ' + JSON.stringify(expiredDraft));
     await ctx.setOffline(false);
     // The phone's next online visit refreshes the cache (legitimate caching, not a leak).
     await p.goto(B + '/new'); await p.waitForSelector('#note');
