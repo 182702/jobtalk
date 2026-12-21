@@ -50,7 +50,8 @@ body {
   background: radial-gradient(700px 260px at 80% -40px, rgba(255, 121, 0, 0.10), transparent 70%);
 }
 a { color: var(--accent2); }
-main { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(var(--nav-h) + 56px + env(safe-area-inset-bottom, 0px)); }
+/* Bottom room for the fixed tab bar: the invoice page's last controls (receipt link, camera) need ~200px. */
+main { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(var(--nav-h) + 132px + env(safe-area-inset-bottom, 0px)); }
 main.wide { max-width: 920px; }
 
 /* ---------- Type ---------- */
