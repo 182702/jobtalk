@@ -76,12 +76,16 @@ const draftAttempt = async (p, customer) => {
   // Wait until the editor has its line items (or the refusal message), not just its first field.
   await p.waitForFunction(() => document.querySelector('#r1') || document.querySelector('[role=alert]'), null, { timeout: 15000 }).catch(() => {});
   await sleep(300);
-  return p.evaluate(() => {
+  const seen = await p.evaluate(() => {
     const e = document.querySelector('input[type=email]');
     const alert = document.querySelector('[role=alert]');
     const rate = document.querySelector('#r1');
-    return { editor: !!e, email: e ? e.value : null, error: alert ? alert.innerText : '', rate: rate ? rate.value : null };
+    const cust = document.querySelector('#customer');
+    return { editor: !!e, email: e ? e.value : null, error: alert ? alert.innerText : '', rate: rate ? rate.value : null, customer: cust ? cust.value : null };
   });
+  // Diagnostic: how many customers the phone had cached when the draft was made.
+  const ph = await readPhone(p);
+  return { ...seen, cachedCustomers: ph.settings ? ph.settings.customers.length : null };
 };
 // Saves the open draft on the phone. Leaves the phone offline when stayOffline is set.
 const saveDraft = async (ctx, p, expectQueue, { stayOffline = true } = {}) => {
