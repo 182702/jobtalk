@@ -15,7 +15,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ to
   try {
     return NextResponse.json({ url: await checkoutUrl(found.invoice, found.profile) });
   } catch (err) {
-    console.error("pay: checkout failed", err);
+    console.error("pay: checkout failed", err instanceof Error ? err.message : "unknown");
     return NextResponse.json({ error: L.payUnavailable }, { status: 502 });
   }
 }

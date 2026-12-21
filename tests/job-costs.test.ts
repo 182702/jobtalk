@@ -39,6 +39,12 @@ describe("summarizeJob", () => {
     expect(s.cost_cents).toBe(0);
   });
 
+  it("labor with no amount, no hours and no private rate is incomplete, not a clean profit", () => {
+    const s = summarizeJob({ ...base, expenses: [{ kind: "labor", amount_cents: 0, hours: null, hourly_cost_cents: null }] });
+    expect(s.status).toBe("incomplete");
+    expect(s.incomplete_reasons).toEqual(["labor_missing_cost"]);
+  });
+
   it("labor uses private hourly cost x hours when amount is 0", () => {
     const s = summarizeJob({ ...base, expenses: [{ kind: "labor", amount_cents: 0, hours: 4, hourly_cost_cents: 3000 }] });
     expect(s.cost_cents).toBe(12000);

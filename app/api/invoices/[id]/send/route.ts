@@ -73,7 +73,7 @@ ${profile.payment_instructions && !est ? `<p><b>${L.howToPay}</b><br>${escapeHtm
     sendError = err; // e.g. email not configured
   }
   if (sendError) {
-    console.error("send failed", sendError);
+    console.error("send failed", (sendError as { message?: string })?.message ?? "unknown");
     return NextResponse.json({ error: await uiT("The email couldn't be sent. Check the address and try again.") }, { status: 502 });
   }
 

@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   const { invoice, items } = draftToRpcPayload(draft.data);
   const { data: id, error } = await supabase.rpc("create_invoice", { p_invoice: invoice, p_items: items });
   if (error) {
-    console.error("create_invoice failed", error);
+    console.error("create_invoice failed", error.code, error.message);
     return NextResponse.json({ error: await uiT("Couldn't save the invoice. Try again.") }, { status: 500 });
   }
   if (draft.data.doc_type === "estimate") {

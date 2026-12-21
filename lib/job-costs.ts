@@ -78,7 +78,8 @@ export function summarizeJob(input: ProfitInput): ProfitSummary {
   for (const e of input.expenses) {
     const c = expenseCostCents(e);
     if (c === null) {
-      if (laborMissingCost(e)) reasons.push("labor_missing_cost");
+      // Only labor can have an unknown cost. Never treat it as zero: the job is incomplete.
+      reasons.push("labor_missing_cost");
       continue;
     }
     cost += c;

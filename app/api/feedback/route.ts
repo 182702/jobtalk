@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   const { message, mood, page } = input.data;
   const { error } = await admin.from("feedback").insert({ user_id: user.id, email: user.email ?? "", page, mood, message });
   if (error) {
-    console.error("feedback insert failed", error);
+    console.error("feedback insert failed", error.code, error.message);
     return NextResponse.json({ error: await uiT("Couldn't send feedback right now. Email support@voicebillpro.com instead.") }, { status: 500 });
   }
 
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       });
     }
   } catch (err) {
-    console.error("feedback email failed", err);
+    console.error("feedback email failed", err instanceof Error ? err.message : "unknown");
   }
 
   return NextResponse.json({ ok: true });

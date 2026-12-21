@@ -35,7 +35,7 @@ export async function GET() {
     });
     return NextResponse.redirect(link.url);
   } catch (err) {
-    console.error("stripe connect failed", err);
+    console.error("stripe connect failed", err instanceof Error ? err.message : "unknown");
     // Show Stripe's own reason to the account owner, so setup problems are easy to fix.
     const reason = String((err as { message?: unknown } | null)?.message ?? "").slice(0, 300);
     return NextResponse.redirect(`${appUrl()}/settings?stripe=error&reason=${encodeURIComponent(reason)}#card-payments`);

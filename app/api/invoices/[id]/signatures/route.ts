@@ -53,7 +53,7 @@ export async function POST(request: Request, { params }: Ctx) {
     signed_on: input.data.signed_on,
   });
   if (error) {
-    console.error("signature insert failed", error);
+    console.error("signature insert failed", error.code, error.message);
     return NextResponse.json({ error: await uiT("Couldn't save the signature. Try again.") }, { status: 500 });
   }
   return NextResponse.json({ ok: true });

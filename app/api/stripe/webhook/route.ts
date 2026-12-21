@@ -67,7 +67,7 @@ export async function POST(request: Request) {
         break;
     }
   } catch (err) {
-    console.error("stripe webhook failed", event.type, err);
+    console.error("stripe webhook failed", event.type, err instanceof Error ? err.message : "unknown");
     return NextResponse.json({ error: "Webhook handler failed" }, { status: 500 });
   }
 

@@ -52,7 +52,7 @@ export async function POST() {
     });
     return NextResponse.json({ url: session.url });
   } catch (err) {
-    console.error("checkout failed", err);
+    console.error("checkout failed", err instanceof Error ? err.message : "unknown");
     return NextResponse.json({ error: await uiT("Checkout is unavailable right now. Try again in a moment.") }, { status: 502 });
   }
 }

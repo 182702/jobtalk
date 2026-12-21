@@ -24,8 +24,9 @@ type Row = InvoiceWithItems & { user_id: string; line_items: { description: stri
 export async function GET(request: Request) {
   // Reminder emails and card payments never run from a Preview deployment (fail closed).
   if (process.env.VERCEL_ENV === "preview") return NextResponse.json({ error: "Off in preview" }, { status: 403 });
+  // Fails closed: with no CRON_SECRET configured, nobody can trigger customer emails.
   const secret = process.env.CRON_SECRET;
-  if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -134,7 +135,7 @@ ${profile.payment_instructions ? `<p><b>${L.howToPay}</b><br>${escapeHtml(profil
     }
     if (sendError) {
       failed++;
-      console.error("reminders: send failed", row.id, sendError);
+      console.error("reminders: send failed", row.id, sendError instanceof Error ? sendError.message : "unknown");
       // Give the reminder back so tomorrow's run tries again.
       await admin.from("invoices").update({ reminders_sent: count, last_reminder_at: row.last_reminder_at ?? null }).eq("id", row.id);
     } else {

@@ -36,7 +36,7 @@ export async function POST(request: Request) {
       }
     }
   } catch (err) {
-    console.error("connect webhook failed", event.type, err);
+    console.error("connect webhook failed", event.type, err instanceof Error ? err.message : "unknown");
     return NextResponse.json({ error: "Webhook handler failed" }, { status: 500 });
   }
   return NextResponse.json({ received: true });
