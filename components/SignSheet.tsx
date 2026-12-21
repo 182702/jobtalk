@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
 import type { InvoiceWithItems, SignatureKind } from "@/lib/types";
@@ -125,7 +126,9 @@ export function SignSheet({
     }
   }
 
-  return (
+  // Rendered at the top of the page, above the app bar and bottom tabs. Inside the page's
+  // animated container it would be painted underneath them, so the customer could tap them.
+  return createPortal(
     <div className="signSheet" role="dialog" aria-modal="true" aria-labelledby="sign-title" lang={invoice.language === "es" ? "es" : "en"}>
       <div className="signInner">
         <h2 id="sign-title">{L.signTitle[kind]}</h2>
@@ -166,6 +169,7 @@ export function SignSheet({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

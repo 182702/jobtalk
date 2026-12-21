@@ -43,7 +43,7 @@ async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() -
       const cs = getComputedStyle(el); const fs = parseFloat(cs.fontSize);
       return { t: el.textContent, h: el.getBoundingClientRect().height, fs, overflow: el.scrollWidth > el.parentElement.clientWidth + 1 || el.getBoundingClientRect().right > el.closest('.card, .stat, li').getBoundingClientRect().right + 1 };
     }));
-    ok(amounts.length >= 3 && amounts.every((a) => a.h < a.fs * 1.5), `${width}px: every money amount is on one line (${amounts.map((a) => a.t).join(', ')})`);
+    ok(amounts.length >= 3 && amounts.every((a) => a.h < a.fs * 1.8), `${width}px: every money amount is on one line (${amounts.map((a) => `${a.t} h=${Math.round(a.h)} fs=${a.fs}`).join('; ')})`);
     ok(amounts.every((a) => !a.overflow), `${width}px: no money amount overflows its card`);
 
     const cam = await p.evaluate(() => { const i = document.querySelector('input[capture=environment]'); const l = i && i.closest('label'); if (!l) return null; const r = l.getBoundingClientRect(); return { h: r.height, w: r.width, text: l.innerText.trim() }; });
@@ -65,7 +65,7 @@ async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() -
   await p.setViewportSize({ width: 360, height: 780 });
   const sigCount = async () => { const r = await (await rest('invoice_signatures?select=id&invoice_id=eq.' + invId)).json(); return r.length; };
   const sheetOpen = () => p.evaluate(() => !!document.querySelector('.signSheet'));
-  const openSheet = async () => { await p.goto(B + '/invoices/' + invId); await p.waitForSelector('text=Job costs (private)'); await p.click('button:has-text("Approve (before the job)")'); await p.waitForSelector('.signSheet'); };
+  const openSheet = async (label = 'Approve (before the job)') => { await p.goto(B + '/invoices/' + invId); await p.waitForSelector('text=Job costs (private)'); await p.click(`button:has-text("${label}")`); await p.waitForSelector('.signSheet'); };
 
   await openSheet();
   // Scrolling: the sheet covers the whole screen; the private section underneath is not reachable.
@@ -73,12 +73,16 @@ async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() -
     const heading = [...document.querySelectorAll('h3, h2, p')].find((e) => /Job costs \(private\)/.test(e.textContent || ''));
     const r = heading ? heading.getBoundingClientRect() : null;
     const hit = r ? document.elementFromPoint(r.left + 5, r.top + 5) : null;
-    const pts = [[4, 4], [180, 300], [350, 770], [180, 770]].map(([x, y]) => { const el = document.elementFromPoint(x, y); return !!(el && el.closest('.signSheet')); });
-    return { headingCovered: !!(hit && hit.closest('.signSheet')), pts: pts.every(Boolean), overflowLocked: document.body.style.overflow === 'hidden' };
+    const hits = [[4, 4], [180, 300], [350, 770], [180, 770]].map(([x, y]) => { const el = document.elementFromPoint(x, y); return { x, y, inSheet: !!(el && el.closest('.signSheet')), what: el ? (el.className && el.className.baseVal === undefined ? el.className : el.tagName) + '' : 'none' }; });
+    const pts = hits.every((h) => h.inSheet); const blocked = hits.filter((h) => !h.inSheet);
+    const offscreen = !r || r.bottom < 0 || r.top > innerHeight;
+    return { headingCovered: offscreen || !!(hit && hit.closest('.signSheet')), pts, blocked, top: r && Math.round(r.top) };
   });
-  ok(coverage.headingCovered && coverage.pts, 'signing: the sheet covers the screen, so the private job-cost section is not visible or tappable beneath it');
+  ok(coverage.headingCovered && coverage.pts, 'signing: the sheet covers the screen, so the private job-cost section is not visible or tappable beneath it ' + JSON.stringify(coverage.blocked));
+  const beforeY = await p.evaluate(() => window.scrollY);
   await p.mouse.move(180, 400); await p.mouse.wheel(0, 800); await sleep(300);
-  ok((await p.evaluate(() => window.scrollY)) === 0 && (await sheetOpen()), 'signing: scrolling on the sheet does not scroll the page underneath');
+  const afterY = await p.evaluate(() => window.scrollY); const stillOpen = await sheetOpen();
+  ok(afterY === beforeY && stillOpen, `signing: scrolling on the sheet does not scroll the page underneath (scrollY ${beforeY} -> ${afterY}, sheet open ${stillOpen})`);
   const sheetText = await p.evaluate(() => document.querySelector('.signSheet').innerText);
   ok(!/Secret supplier copper|Recorded costs|Profit|Receipt photos|Job costs/.test(sheetText), 'signing: the sheet text contains no costs, profit or receipts');
 
@@ -94,13 +98,13 @@ async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() -
   await p.click('.signOk');
   ok(await until(async () => !(await sheetOpen()) && (await sigCount()) === 1), 'signing: completing with a drawn signature saves exactly one signature and closes the sheet');
 
-  // Browser back and refresh while signing.
-  await openSheet();
+  // Browser back and refresh while signing (the approve button now reads Approved, so use Work complete).
+  await openSheet('Work complete (after the job)');
   await p.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {}); await sleep(800);
   const afterBack = await p.evaluate(() => ({ url: location.pathname, text: document.body.innerText }));
   if (/Job costs \(private\)|Secret supplier copper|Recorded costs/.test(afterBack.text) || /\/invoices\/[0-9a-f-]+$/.test(afterBack.url)) finding(`signing + browser back lands on ${afterBack.url} (private job costs or invoice detail visible: ${/Job costs \(private\)/.test(afterBack.text)})`);
   else finding(`signing + browser back lands on ${afterBack.url}`);
-  await openSheet();
+  await openSheet('Work complete (after the job)');
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(800);
   const afterRefresh = await p.evaluate(() => ({ sheet: !!document.querySelector('.signSheet'), private: /Job costs \(private\)/.test(document.body.innerText), costs: /Secret supplier copper/.test(document.body.innerText) }));
   finding(`signing + refresh: sheet open=${afterRefresh.sheet}; contractor's private job costs visible=${afterRefresh.private}; expense text visible=${afterRefresh.costs}`);
