@@ -99,7 +99,7 @@ describe("account switching during upload", () => {
   it("removes the old account's rates and customers when another account is signed in", async () => {
     const repo = newRepo();
     const server = fakeServer();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
     await repo.enqueue("acct-a", draft("Dana Smith"));
     server.state.session = "acct-b";
     await runSync(deps(repo, server));
@@ -110,7 +110,7 @@ describe("account switching during upload", () => {
   it("when signed out, clears rates and customers from the phone but keeps every waiting invoice", async () => {
     const repo = newRepo();
     const server = fakeServer();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
     await repo.enqueue("acct-a", draft("Dana Smith"));
     await repo.enqueue("acct-a", draft("Joe Lee"));
     const r = await runSync(deps(repo, server)); // nobody signed in
@@ -123,7 +123,7 @@ describe("account switching during upload", () => {
     const repo = newRepo();
     const server = fakeServer();
     server.state.session = "acct-a";
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
     await runSync(deps(repo, server));
     expect((await repo.getSettings())?.customers).toEqual([{ name: "Dana Smith", email: "" }]);
   });
@@ -223,7 +223,7 @@ describe("authentication outage", () => {
   it("keeps the phone's rates, customers and waiting invoices, and uploads nothing", async () => {
     const repo = newRepo();
     const server = fakeServer();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
     await repo.enqueue("acct-a", draft("Dana Smith"));
     server.state.session = "acct-a";
     server.state.authDown = true;
@@ -258,7 +258,7 @@ describe("authentication outage", () => {
   it("a 401 from an expired session still signs the phone out, but keeps the invoices", async () => {
     const repo = newRepo();
     const server = fakeServer();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [] });
     await repo.enqueue("acct-a", draft("Dana Smith"));
     // no session: the server answers 401 (expired or signed out)
     const r = await runSync(deps(repo, server));

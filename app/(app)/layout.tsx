@@ -61,7 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {children}
       {user && <FeedbackButton lang={lang} />}
       {user && prof && (
-        <OfflineSync userId={user.id} businessName={prof.business_name ?? ""} hourlyRateCents={prof.hourly_rate_cents ?? 0} taxRateBps={prof.tax_rate_bps ?? 0} />
+        <OfflineSync userId={user.id} hourlyRateCents={prof.hourly_rate_cents ?? 0} taxRateBps={prof.tax_rate_bps ?? 0} />
       )}
     </div>
   );

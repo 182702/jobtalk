@@ -23,9 +23,12 @@ export interface Backend {
   all(store: StoreName): Promise<unknown[]>;
 }
 
+/**
+ * Cached for this account: the rates needed to price offline drafts, and the customer list.
+ * The business name is not cached: nothing offline shows or uses it.
+ */
 export type Settings = {
   userId: string;
-  businessName: string;
   hourlyRateCents: number;
   taxRateBps: number;
   customers: Customer[];
@@ -55,6 +58,11 @@ export type QueueItem = {
 };
 
 type Sealed = { iv: Uint8Array<ArrayBuffer>; ct: ArrayBuffer };
+
+function stripBusinessName<T extends object>(value: T): T {
+  const { businessName: _ignored, ...rest } = value as T & { businessName?: string };
+  return rest as T;
+}
 
 const KEY_ID = "key";
 
@@ -141,11 +149,13 @@ export class OfflineRepo {
     await withLock("vbp-settings", async () => {
       const current = await this.getSettings();
       const sameAccount = current && current.userId === patch.userId;
-      const base: Partial<Settings> = sameAccount ? current! : { customers: [], businessName: "", hourlyRateCents: 0, taxRateBps: 0 };
+      const base: Partial<Settings> = sameAccount ? current! : { customers: [], hourlyRateCents: 0, taxRateBps: 0 };
+      const { businessName: _legacyBusinessName, ...kept } = base as Partial<Settings> & { businessName?: string };
+      // Strips a business name stored by an earlier version, so no phone keeps it after the next save.
       const next: Settings = {
-        ...(base as Settings),
-        ...patch,
-        customers: patch.customers ?? (base.customers ?? []),
+        ...(kept as Settings),
+        ...stripBusinessName(patch),
+        customers: patch.customers ?? (kept.customers ?? []),
         savedAt: new Date().toISOString(),
       };
       await this.backend.put("kv", "settings", await this.seal(next));

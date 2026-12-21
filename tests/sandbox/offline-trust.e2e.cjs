@@ -77,7 +77,8 @@ const draftAttempt = async (p, customer) => {
   return p.evaluate(() => {
     const e = document.querySelector('input[type=email]');
     const alert = document.querySelector('[role=alert]');
-    return { editor: !!e, email: e ? e.value : null, error: alert ? alert.innerText : '' };
+    const rate = document.querySelector('input[name=r1]');
+    return { editor: !!e, email: e ? e.value : null, error: alert ? alert.innerText : '', rate: rate ? rate.value : null };
   });
 };
 // Saves the open draft on the phone. Leaves the phone offline when stayOffline is set.
@@ -127,12 +128,13 @@ const saveDraft = async (ctx, p, expectQueue, { stayOffline = true } = {}) => {
     ok(expiredPhone.queue.length === 1 && expiredPhone.queue[0].owner === idA, 'expiry: the waiting invoice is kept, still owned by A');
     const expiredDraft = await draftAttempt(p, DANA);
     ok(expiredDraft.editor && expiredDraft.email === '', 'expiry: a new draft does NOT get the cached customer email (was RISK-OBSERVED)');
-    ok(expiredDraft.editor || expiredDraft.error, 'expiry: draft creation still answers (no silent failure)');
-    known('after expiry WITH a live session: the cached hourly rate and tax rate still price new offline drafts (the owner\'s own session). Keeping rates is a trade-off: removing them stops offline pricing until the next online visit.');
+    ok(expiredDraft.editor, 'expiry + session: offline drafting still works for the legitimate owner (kept as approved)');
+    ok(expiredDraft.rate === '85.00', 'expiry + session: offline draft is priced from the saved hourly rate (got ' + expiredDraft.rate + ')');
     await ctx.setOffline(false);
     // The phone's next online visit refreshes the cache (legitimate caching, not a leak).
     await p.goto(B + '/new'); await p.waitForSelector('#note');
     ok(await until('A-cache-restored-online', async () => { const s = (await readPhone(p)).settings; return s && s.customers.some(c => c.name === DANA); }, 20000), 'online again: customer cache refreshed for the signed-in account');
+    ok(!('businessName' in ((await readPhone(p)).settings || {})), 'business name is not cached on the phone');
 
     // ---- 3. Shared phone, nobody signed in, inside the window (was RISK-OBSERVED) ----
     await p.goto(B + '/new'); await p.waitForSelector('#note');

@@ -29,13 +29,13 @@ async function prepareOffline(): Promise<boolean> {
  * offline page while online (shown as "Offline ready"), and uploads waiting invoices.
  * Renders nothing.
  */
-export function OfflineSync({ userId, businessName, hourlyRateCents, taxRateBps }: { userId: string; businessName: string; hourlyRateCents: number; taxRateBps: number }) {
+export function OfflineSync({ userId, hourlyRateCents, taxRateBps }: { userId: string; hourlyRateCents: number; taxRateBps: number }) {
   useEffect(() => {
     let cancelled = false;
     const repo = offlineRepo();
     (async () => {
       try {
-        await repo.saveSettings({ userId, businessName, hourlyRateCents, taxRateBps });
+        await repo.saveSettings({ userId, hourlyRateCents, taxRateBps });
       } catch {}
       notifyOfflineChanged();
       if (navigator.onLine) {
@@ -53,6 +53,6 @@ export function OfflineSync({ userId, businessName, hourlyRateCents, taxRateBps 
       cancelled = true;
       window.removeEventListener("online", onOnline);
     };
-  }, [userId, businessName, hourlyRateCents, taxRateBps]);
+  }, [userId, hourlyRateCents, taxRateBps]);
   return null;
 }

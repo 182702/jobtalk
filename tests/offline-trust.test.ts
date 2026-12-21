@@ -30,7 +30,7 @@ describe("offline trust window", () => {
 describe("recording the confirmation", () => {
   it("records the account confirmed by the server, and clears it on sign-out", async () => {
     const repo = new OfflineRepo(memoryBackend());
-    await repo.saveSettings({ userId: "a", businessName: "A", hourlyRateCents: 8500, taxRateBps: 0, customers: [] });
+    await repo.saveSettings({ userId: "a", hourlyRateCents: 8500, taxRateBps: 0, customers: [] });
     await recordConfirmation(repo, { userId: "a" }, now);
     expect((await repo.getStatus<{ userId: string }>("confirmed"))?.userId).toBe("a");
     await recordConfirmation(repo, null, now + 1000); // signed out: no new confirmation

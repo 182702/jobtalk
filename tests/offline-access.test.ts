@@ -76,8 +76,7 @@ describe("purging cached customers", () => {
     const repo = new OfflineRepo(backend);
     await repo.saveSettings({
       userId: "acct-a",
-      businessName: "Lanzo Plumbing",
-      hourlyRateCents: 8500,
+            hourlyRateCents: 8500,
       taxRateBps: 825,
       customers: [{ name: "Dana Trust", email: "dana@example.com" }],
     });

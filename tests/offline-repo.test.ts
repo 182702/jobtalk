@@ -21,7 +21,7 @@ function setup() {
 describe("local data protection", () => {
   it("stores customer names and drafts as encrypted bytes, not readable text", async () => {
     const { backend, repo } = setup();
-    await repo.saveSettings({ userId: "acct-a", businessName: "Lanzo Plumbing", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "dana@example.com" }] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "dana@example.com" }] });
     await repo.enqueue("acct-a", draft("Dana Smith"));
     const raw = [...(await backend.all("kv")), ...(await backend.all("queue"))];
     const bytes = raw.map((v) => {
@@ -55,17 +55,17 @@ describe("local data protection", () => {
 describe("account switching", () => {
   it("replaces the old account's customers when a different account saves settings", async () => {
     const { repo } = setup();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "dana@example.com" }] });
-    await repo.saveSettings({ userId: "acct-b", businessName: "B Co", hourlyRateCents: 6000, taxRateBps: 0 });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "dana@example.com" }] });
+    await repo.saveSettings({ userId: "acct-b", hourlyRateCents: 6000, taxRateBps: 0 });
     const s = await repo.getSettings();
     expect(s?.userId).toBe("acct-b");
     expect(s?.customers).toEqual([]);
-    expect(s?.businessName).toBe("B Co");
+    expect(s).not.toHaveProperty("businessName");
   });
 
   it("keeps the customer list when the same account saves again", async () => {
     const { repo } = setup();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
     await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 9000 });
     const s = await repo.getSettings();
     expect(s?.customers).toEqual([{ name: "Dana Smith", email: "" }]);
@@ -85,7 +85,7 @@ describe("account switching", () => {
 describe("sign-out privacy", () => {
   it("removes rates and customers from the phone but keeps waiting invoices", async () => {
     const { repo } = setup();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "dana@example.com" }] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "dana@example.com" }] });
     await repo.enqueue("acct-a", draft("Dana Smith"));
     await repo.clearSettings();
     expect(await repo.getSettings()).toBeNull();
@@ -94,7 +94,7 @@ describe("sign-out privacy", () => {
 
   it("does not keep the customer list after sign-out, even when invoices are waiting", async () => {
     const { backend, repo } = setup();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Zed Quinn", email: "" }] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Zed Quinn", email: "" }] });
     await repo.enqueue("acct-a", draft("Dana Smith"));
     await repo.clearSettings();
     expect(await backend.get("kv", "settings")).toBeUndefined();
@@ -104,18 +104,18 @@ describe("sign-out privacy", () => {
 describe("clearing rates and customers", () => {
   it("keeps settings for the account that is signed in", async () => {
     const { repo } = setup();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
     await repo.keepSettingsFor("acct-a");
     expect((await repo.getSettings())?.customers).toEqual([{ name: "Dana Smith", email: "" }]);
   });
 
   it("removes settings for another account, and for no account, but never waiting invoices", async () => {
     const { repo } = setup();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [] });
     await repo.enqueue("acct-a", draft("Dana Smith"));
     await repo.keepSettingsFor("acct-b");
     expect(await repo.getSettings()).toBeNull();
-    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [] });
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825, customers: [] });
     await repo.keepSettingsFor(null);
     expect(await repo.getSettings()).toBeNull();
     expect(await repo.pendingCount("acct-a")).toBe(1);
@@ -131,3 +131,23 @@ describe("clearing rates and customers", () => {
   });
 });
 
+
+describe("business name is not cached", () => {
+  it("a business name stored by an earlier version is removed on the next save", async () => {
+    const backend: Backend = memoryBackend();
+    const repo = new OfflineRepo(backend);
+    // Simulate a phone that stored settings before the business name was removed from the cache.
+    const sealer = repo as unknown as { seal(value: unknown): Promise<unknown> };
+    await backend.put("kv", "settings", await sealer.seal({ userId: "acct-a", businessName: "Lanzo Plumbing", hourlyRateCents: 8500, taxRateBps: 825, customers: [], savedAt: "2026-12-01T00:00:00Z" }));
+    await repo.saveSettings({ userId: "acct-a", hourlyRateCents: 8500, taxRateBps: 825 });
+    const s = await repo.getSettings();
+    expect(s).not.toHaveProperty("businessName");
+    expect(s?.hourlyRateCents).toBe(8500);
+  });
+
+  it("a new account never receives another account's business name", async () => {
+    const repo = new OfflineRepo(memoryBackend());
+    await repo.saveSettings({ userId: "acct-b", hourlyRateCents: 6000, taxRateBps: 0 });
+    expect(await repo.getSettings()).not.toHaveProperty("businessName");
+  });
+});
