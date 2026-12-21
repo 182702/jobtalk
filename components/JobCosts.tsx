@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { useState } from "react";
 import { compressReceipt } from "@/lib/compress-receipt";
-import { EXPENSE_KINDS, parseDollarsToCents, type ExpenseKind, type ProfitSummary } from "@/lib/job-costs";
+import { EXPENSE_KINDS, expenseCostCents, laborMissingCost, parseDollarsToCents, type ExpenseKind, type ProfitSummary } from "@/lib/job-costs";
 import { formatCents } from "@/lib/money";
 import { translator, type UiLang } from "@/lib/ui";
 
@@ -219,7 +219,9 @@ export function JobCosts({
       {expenses.length === 0 && <p className="muted small">{T("Nothing added yet.")}</p>}
       <ul className="list" style={{ listStyle: "none", padding: 0, margin: 0 }}>
         {expenses.map((e) => {
-          const missing = e.kind === "labor" && e.amount_cents === 0 && !!e.hours;
+          // Same rule as the totals: hourly labor with a private rate is priced, not missing.
+          const missing = laborMissingCost(e);
+          const shownCents = expenseCostCents(e) ?? e.amount_cents;
           return (
             <li key={e.id} className="item costRow">
               <div className="costMain">
@@ -227,7 +229,7 @@ export function JobCosts({
                 {e.hours ? <div className="muted small">{e.hours} {T("hours")}</div> : null}
               </div>
               <div className="costSide">
-                {missing ? <div className="warn">{T("Missing cost")}</div> : <div className="jobAmt">{money(e.amount_cents)}</div>}
+                {missing ? <div className="warn">{T("Missing cost")}</div> : <div className="jobAmt">{money(shownCents)}</div>}
                 <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", marginTop: 4 }}>
                   <button type="button" className="alt small" onClick={() => startEdit(e)} disabled={busy}>{T("Edit")}</button>
                   <button type="button" className="alt small" onClick={() => deleteExpense(e)} disabled={busy}>{T("Delete")}</button>
