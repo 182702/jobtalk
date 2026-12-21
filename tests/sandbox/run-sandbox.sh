@@ -77,9 +77,13 @@ for port in $PORTS; do fuser -k "$port/tcp" >/dev/null 2>&1 || true; done
 sleep 2
 (cd "$BUILD" && nohup node node_modules/next/dist/bin/next start -p 3123 >"$OUT/server.log" 2>&1 &)
 for i in $(seq 1 60); do curl -s -o /dev/null "$APP/login" && break; sleep 1; done
-BUILD_ID="$(cat "$BUILD/.next/BUILD_ID")"
-SERVED="$(curl -s "$APP/login" | grep -o "$BUILD_ID" | head -1)"
-if [ "$SERVED" = "$BUILD_ID" ]; then echo "served build $BUILD_ID matches"; record "served build matches" 0; else echo "served build mismatch"; record "served build matches" 1; fi
+# Compare a chunk the server actually serves with the same file in our build folder.
+CHUNK_PATH="$(curl -s "$APP/login" | grep -o '/_next/static/chunks/[^"]*\.js' | head -1)"
+if [ -n "$CHUNK_PATH" ] && curl -s "$APP$CHUNK_PATH" -o "$OUT/served-chunk.js" && cmp -s "$OUT/served-chunk.js" "$BUILD/.next$(echo "$CHUNK_PATH" | sed 's#/_next##')"; then
+  echo "served chunk $CHUNK_PATH matches the build"; record "served build matches" 0
+else
+  echo "served chunk does not match the build (path: $CHUNK_PATH)"; record "served build matches" 1
+fi
 
 # 5. Browser and API suites, fixtures reset before each one.
 reset() { docker exec -i supabase_db_jobtalk psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < "$REPO/tests/sandbox/reset-fixtures.sql" >/dev/null 2>&1; }
