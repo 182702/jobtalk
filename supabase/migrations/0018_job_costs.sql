@@ -65,6 +65,26 @@ create policy "job receipts: owner" on public.job_receipts for all
 revoke all on public.contractor_cost_settings, public.job_expenses, public.job_receipts from anon, public;
 grant select, insert, update, delete on public.contractor_cost_settings, public.job_expenses, public.job_receipts to authenticated;
 
+-- An expense stays on the invoice and owner it was created with. Receipts are linked to an expense
+-- only when both belong to the same invoice, so moving an expense would break that link.
+-- Amounts, descriptions, kinds and hours can still be edited normally.
+create or replace function public.job_expenses_lock_owner_and_invoice()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.invoice_id is distinct from old.invoice_id or new.user_id is distinct from old.user_id then
+    raise exception 'job expense cannot move to another invoice or owner' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists job_expenses_lock_owner_and_invoice on public.job_expenses;
+create trigger job_expenses_lock_owner_and_invoice
+  before update on public.job_expenses
+  for each row execute function public.job_expenses_lock_owner_and_invoice();
+
 -- Private receipt photos. Not public. Each file lives under <user id>/...
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('receipts', 'receipts', false, 2097152, array['image/jpeg', 'image/png', 'image/webp'])

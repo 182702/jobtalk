@@ -124,6 +124,42 @@ begin
   assert ok, 'receipt cannot link to another user expense'; pass := pass + 1;
   reset role;
 
+  -- 12. An expense cannot be moved to another invoice (the trigger rejects it, even for the owner).
+  insert into public.invoices (id, user_id, number, customer_name, subtotal_cents, total_cents, doc_type)
+    values ('aaaaaaaa-0000-4000-8000-00000000002a', ua, 9003, 'Fictional A second', 20000, 20000, 'invoice');
+  insert into public.job_expenses (id, user_id, invoice_id, kind, description, amount_cents)
+    values ('aaaaaaaa-0000-4000-8000-0000000000ec', ua, ia, 'material', 'A moving', 5000);
+  set local role authenticated;
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  begin
+    update public.job_expenses set invoice_id = 'aaaaaaaa-0000-4000-8000-00000000002a'
+      where id = 'aaaaaaaa-0000-4000-8000-0000000000ec';
+    ok := false;
+  exception when insufficient_privilege then ok := true; end;
+  assert ok, 'expense cannot move to another invoice'; pass := pass + 1;
+  select count(*) into n from public.job_expenses where id = 'aaaaaaaa-0000-4000-8000-0000000000ec' and invoice_id = ia;
+  ok := n = 1; assert ok, 'expense still on its invoice after blocked move'; pass := pass + 1;
+
+  -- 13. Normal edits by the owner still work: amount, description, kind, hours; invoice unchanged.
+  update public.job_expenses set amount_cents = 45000, description = 'Edited description', kind = 'equipment'
+    where id = 'aaaaaaaa-0000-4000-8000-0000000000ec';
+  select count(*) into n from public.job_expenses
+    where id = 'aaaaaaaa-0000-4000-8000-0000000000ec' and amount_cents = 45000 and description = 'Edited description'
+      and kind = 'equipment' and invoice_id = ia;
+  ok := n = 1; assert ok, 'owner can edit amount, description and kind'; pass := pass + 1;
+  update public.job_expenses set kind = 'labor', hours = 2, hourly_cost_cents = 3000, amount_cents = 6000
+    where id = 'aaaaaaaa-0000-4000-8000-0000000000ec';
+  select count(*) into n from public.job_expenses
+    where id = 'aaaaaaaa-0000-4000-8000-0000000000ec' and kind = 'labor' and hours = 2 and invoice_id = ia;
+  ok := n = 1; assert ok, 'owner can edit labor hours and rate'; pass := pass + 1;
+
+  -- 14. Owner can delete a receipt; the expense it was attached to stays.
+  delete from public.job_receipts where storage_path = ua::text || '/' || ia::text || '/a1.jpg';
+  get diagnostics n = row_count;
+  ok := n = 1; assert ok, 'owner can delete own receipt'; pass := pass + 1;
+  select count(*) into n from public.job_expenses where id = 'aaaaaaaa-0000-4000-8000-0000000000ec'; ok := n = 1; assert ok, 'deleting receipt keeps its expense'; pass := pass + 1;
+  reset role;
+
   raise notice 'PASS % RLS and integrity checks', pass;
 end $$;
 rollback;
