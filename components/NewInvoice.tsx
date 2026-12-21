@@ -85,13 +85,9 @@ export function NewInvoice({
   // Keep this account's customer list on the phone so offline drafts can use saved emails.
   useEffect(() => {
     if (!userId) return;
-    const repo = offlineRepo();
-    repo
-      .getSettings()
-      .then((snap) => {
-        if (snap && snap.userId === userId) repo.saveSettings({ userId, customers });
-      })
-      .catch(() => {});
+    // Saves on the first visit too. saveSettings merges into this account's settings, and replaces
+    // another account's settings, so only this account's customers remain on the phone.
+    offlineRepo().saveSettings({ userId, customers }).catch(() => {});
   }, [customers, userId]);
   // Remember the contractor's voice language; first time, follow the menu language.
   useEffect(() => {

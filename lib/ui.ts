@@ -405,6 +405,8 @@ export const ES: Record<string, string> = {
   "Please sign in again.": "Inicie sesión de nuevo.",
   "Please sign in.": "Inicie sesión.",
   "Couldn't reach the server to check your sign-in. Try again.": "No pudimos verificar su sesión. Intente de nuevo.",
+  "Sign in on this phone before saving invoices offline.": "Inicie sesión en este teléfono antes de guardar facturas sin internet.",
+  "Nobody is signed in on this phone. Sign in to see customers and save invoices offline. Your waiting invoices are safe.": "Nadie ha iniciado sesión en este teléfono. Inicie sesión para ver clientes y guardar facturas sin internet. Sus facturas en espera están seguras.",
   "Price missing": "Falta precio",
   "Qty": "Cant.",
   "Rate $": "Precio $",

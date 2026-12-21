@@ -8,7 +8,8 @@ import { emailFor } from "@/lib/customers";
 import { notifyOfflineChanged, offlineRepo } from "@/lib/offline/idb";
 import { syncNow } from "@/lib/offline/run";
 import { keepOnlyAccount, recordConfirmation, signedInAccount } from "@/lib/offline/sync";
-import { isTrusted, type Confirmation } from "@/lib/offline/trust";
+import { customerAccess, hasSessionCookie, type CustomerAccess } from "@/lib/offline/access";
+import { type Confirmation } from "@/lib/offline/trust";
 import { parseOffline, type OfflineLang } from "@/lib/offline/rule-parse";
 import type { QueueItem, Settings } from "@/lib/offline/repo";
 import { detectVoiceMode, SPEECH_LANG, type VoiceMode } from "@/lib/offline/voice";
@@ -75,26 +76,36 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
   // null means the names are hidden (signed out, or another account).
   const [names, setNames] = useState<QueueItem[] | null>(null);
   const [waiting, setWaiting] = useState(0);
-  // False when this phone's offline sign-in is too old to trust: names and customers are hidden.
+  // False when customer names, emails and the customer list may not be used on this phone right now.
   const [trusted, setTrusted] = useState(false);
+  // Why: "no-session" (nobody signed in on this phone) or "expired" (sign-in check too old).
+  const [accessReason, setAccessReason] = useState<CustomerAccess["reason"] | null>(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const rec = useRef<Recognition | null>(null);
+
+  // What this phone may use right now. Offline it relies on the session cookie and the last online sign-in check.
+  async function accessNow(): Promise<CustomerAccess> {
+    const repo = offlineRepo();
+    const s = await repo.getSettings();
+    const confirmed = (await repo.getStatus<Confirmation>("confirmed")) ?? null;
+    return customerAccess({ confirmed, settingsUserId: s?.userId ?? null, hasSession: hasSessionCookie(document.cookie), now: Date.now() });
+  }
 
   async function refresh() {
     const repo = offlineRepo();
     // Asks the server who is signed in. Rates and customers from any other account are removed here.
     const account = await signedInAccount(fetch, () => navigator.onLine);
     await keepOnlyAccount(repo, account);
-    const s = await repo.getSettings();
-    setSettings(s);
-    // Offline the phone can't check, so it uses the account it last confirmed. Online, only the signed-in account.
+    // Online, the server has just confirmed the account. Offline, the last confirmation is used.
     await recordConfirmation(repo, account, Date.now());
-    const confirmed = (await repo.getStatus<Confirmation>("confirmed")) ?? null;
-    const owner = account === "unknown" ? s?.userId ?? null : account ? account.userId : null;
-    const canShow = account === "unknown" ? !!owner && isTrusted(confirmed, owner, Date.now()) : !!owner;
-    setTrusted(canShow);
-    setNames(owner && canShow ? await repo.listQueue(owner) : null);
+    const access = await accessNow();
+    // Customer names and emails are removed from the phone as soon as they can no longer be used.
+    if (!access.canUseCustomers) await repo.purgeCustomers();
+    setSettings(await repo.getSettings());
+    setTrusted(access.canUseCustomers);
+    setAccessReason(access.reason);
+    setNames(access.draftOwner && access.canUseCustomers ? await repo.listQueue(access.draftOwner) : null);
     setWaiting(await repo.pendingCount());
   }
 
@@ -180,17 +191,20 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
     }
   }
 
-  function makeDraft() {
+  async function makeDraft() {
     setError("");
     setMsg("");
     stopQuietly(rec.current);
     const text = (interim ? `${note} ${interim}` : note).trim();
     if (!text) return setError(T("Add a job note first."));
     if (!settings) return setError(T("Open VoiceBill Pro once while online first, so it can save your rates on this phone."));
+    const access = await accessNow();
+    // A draft is only ever assigned to the account whose session is on this phone.
+    if (!access.draftOwner) return setError(T("Sign in on this phone before saving invoices offline."));
     const parsed = parseOffline(text, lang, settings.hourlyRateCents);
     setDraft({
       customer_name: parsed.customer_name,
-      customer_email: parsed.customer_email || emailFor(settings.customers, parsed.customer_name),
+      customer_email: parsed.customer_email || (access.canUseCustomers ? emailFor(settings.customers, parsed.customer_name) : ""),
       issued_on: today(),
       notes: parsed.notes,
       original_note: text,
@@ -202,8 +216,10 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
 
   async function saveOnPhone(d: Draft): Promise<string | void> {
     if (!settings) return T("Open VoiceBill Pro once while online first.");
+    const access = await accessNow();
+    if (!access.draftOwner) return T("Sign in on this phone before saving invoices offline.");
     const ok = await offlineRepo()
-      .enqueue(settings.userId, d)
+      .enqueue(access.draftOwner, d)
       .then(() => true)
       .catch(() => false);
     if (!ok) return T("This phone can't store the invoice. Connect to the internet and try again.");
@@ -301,9 +317,14 @@ export function OfflineVoice({ uiLang }: { uiLang: UiLang }) {
       {error && <div className="err" role="alert">{error}</div>}
 
       <div style={{ marginTop: 14 }}>
-        {settings && !trusted && (
+        {settings && !trusted && accessReason === "expired" && (
           <p className="small" style={{ margin: "0 0 6px" }}>
             {T("This phone hasn't checked your sign-in for a while. Customer names are hidden until you're online again. Your invoices are safe.")}
+          </p>
+        )}
+        {!trusted && accessReason === "no-session" && (
+          <p className="small" style={{ margin: "0 0 6px" }}>
+            {T("Nobody is signed in on this phone. Sign in to see customers and save invoices offline. Your waiting invoices are safe.")}
           </p>
         )}
         {names === null && waiting > 0 && (

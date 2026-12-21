@@ -157,6 +157,15 @@ export class OfflineRepo {
     await withLock("vbp-settings", () => this.backend.del("kv", "settings"));
   }
 
+  /** Removes the cached customer names and emails. Rates and waiting invoices are kept. */
+  async purgeCustomers(): Promise<void> {
+    await withLock("vbp-settings", async () => {
+      const current = await this.getSettings();
+      if (!current || current.customers.length === 0) return;
+      await this.backend.put("kv", "settings", await this.seal({ ...current, customers: [], savedAt: new Date().toISOString() }));
+    });
+  }
+
   /**
    * Keeps rates and customers only if they belong to `userId`; otherwise removes them.
    * Passing null (no one signed in) removes them. Waiting invoices are kept.
