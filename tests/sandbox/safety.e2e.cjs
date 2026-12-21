@@ -132,5 +132,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth - 
     const failed = results.filter((r) => !r.ok).length;
     console.log(`\nSUMMARY ${results.length - failed}/${results.length} passed`);
     fs.writeFileSync(`${S}/safety-results.json`, JSON.stringify(results, null, 2));
+    // Non-zero exit on any failed check, so the regression runner cannot report a failed suite as passed.
+    process.exitCode = failed === 0 ? 0 : 1;
   }
 })();

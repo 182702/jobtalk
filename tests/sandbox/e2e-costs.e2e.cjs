@@ -73,8 +73,8 @@ async function deleteExpense(page, desc) {
 
     // Labor from private rate: 4 h x $30 = $120
     await addExpense(pA, { kind: "labor", desc: "Tile work", hours: "4" });
-    check("labor uses private rate: 4h x $30 = 12000", sql(`select amount_cents from job_expenses where description='Tile work'`) === "12000");
-    check("labor snapshot stores rate 3000", sql(`select hourly_cost_cents from job_expenses where description='Tile work'`) === "3000");
+    check("labor uses private rate: 4h x $30 = 12000", sql(`select amount_cents from job_expenses where description='Tile work' and invoice_id='${I101}'`) === "12000");
+    check("labor snapshot stores rate 3000", sql(`select hourly_cost_cents from job_expenses where description='Tile work' and invoice_id='${I101}'`) === "3000");
     check("profit 58% after labor", (await body(pA)).includes("58%"));
 
     // Changing the rate must not change saved job costs.
@@ -82,7 +82,7 @@ async function deleteExpense(page, desc) {
     await pA.fill("#labor-cost", "50");
     await pA.getByRole("button", { name: "Save labor cost" }).click();
     await pA.waitForTimeout(1200);
-    check("changing hourly cost keeps historical labor 12000", sql(`select amount_cents from job_expenses where description='Tile work'`) === "12000");
+    check("changing hourly cost keeps historical labor 12000", sql(`select amount_cents from job_expenses where description='Tile work' and invoice_id='${I101}'`) === "12000");
     await pA.goto(`${BASE}/invoices/${I101}`);
     check("historical job still shows 58% after rate change", (await body(pA)).includes("58%"));
     await shot(pA, "03-invoice-profit-ok-en");
@@ -103,7 +103,7 @@ async function deleteExpense(page, desc) {
     await addExpense(pA, { kind: "labor", desc: "Demo work", hours: "3" });
     t = await body(pA);
     check("missing labor cost shows warning, not profit", t.includes("Some costs are missing") && t.includes("Unconfirmed") && !t.includes("· 100%"));
-    check("missing labor cost stored as 0 (never guessed)", sql(`select amount_cents from job_expenses where description='Demo work'`) === "0");
+    check("missing labor cost stored as 0 (never guessed)", sql(`select amount_cents from job_expenses where description='Demo work' and invoice_id='${I102}'`) === "0");
     await shot(pA, "04-missing-cost-warning-en");
 
     // Restore rate and fix the incomplete labor by editing it.
@@ -117,7 +117,7 @@ async function deleteExpense(page, desc) {
     await pA.fill("#cost-hours", "3");
     await Promise.all([pA.waitForResponse((r) => r.url().includes("/expenses/") && r.request().method() === "PUT"), pA.getByRole("button", { name: "Save changes" }).click()]);
     await pA.waitForTimeout(1200);
-    check("editing an incomplete labor entry applies current rate (3h x $30 = 9000)", sql(`select amount_cents from job_expenses where description='Demo work'`) === "9000");
+    check("editing an incomplete labor entry applies current rate (3h x $30 = 9000)", sql(`select amount_cents from job_expenses where description='Demo work' and invoice_id='${I102}'`) === "9000");
 
     // Red alert before send: costs $600 > $500 unsent invoice
     await addExpense(pA, { kind: "subcontractor", desc: "Plumber", amount: "600" });
@@ -138,6 +138,9 @@ async function deleteExpense(page, desc) {
     check("stored receipt is at most 2 MB", rbytes > 0 && rbytes <= 2 * 1024 * 1024, `${rbytes} bytes`);
     const img = await pA.request.get(`${BASE}/api/invoices/${I102}/receipts/${rid}`);
     check("receipt served to owner with private caching", img.status() === 200 && (img.headers()["cache-control"] || "").includes("private"));
+    // Receipt photos are folded by default (collapsible sections): open them first, as a person would.
+    const rec = pA.locator('details.collapsible summary', { hasText: 'Receipt photos' }).first();
+    if (!(await rec.evaluate((el) => el.parentElement.open))) await rec.click();
     await pA.getByRole("button", { name: "View receipt photo" }).first().click();
     await pA.waitForTimeout(800);
     await shot(pA, "06-receipt-preview-en");
@@ -221,5 +224,7 @@ async function deleteExpense(page, desc) {
     const failed = results.filter((r) => !r.ok);
     console.log(`\nSUMMARY ${results.length - failed.length}/${results.length} passed`);
     require("fs").writeFileSync(`${S}/e2e-costs-results.json`, JSON.stringify(results, null, 2));
+    // Non-zero exit on any failed check, so the regression runner cannot report a failed suite as passed.
+    process.exitCode = failed.length === 0 ? 0 : 1;
   }
 })();
