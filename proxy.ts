@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { authCookieOptions } from "@/lib/supabase/cookies";
 
 // Pages that need a signed-in user.
 const PROTECTED = ["/start", "/new", "/invoices", "/leads", "/customers", "/settings", "/billing", "/admin"];
@@ -21,7 +22,7 @@ export async function proxy(request: NextRequest) {
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, { ...options, ...authCookieOptions(request.nextUrl.hostname) }));
         },
       },
     },

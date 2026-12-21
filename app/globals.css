@@ -498,3 +498,14 @@ body:has(.appShell[data-theme="light"]) { background: #f3f1ec; color: #101114; }
 .qs.pending { color: var(--accent); }
 .qs.failed { color: var(--danger); font-weight: 700; }
 .qs.sending { color: var(--mute); }
+
+/* Mobile money and cost rows: amounts never break across lines; buttons sit beside the amount. */
+.stat b, .jobAmt { white-space: nowrap; font-size: clamp(18px, 5.4vw, 24px); }
+.costRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line, #2a2a2a); }
+.costMain { min-width: 0; overflow-wrap: anywhere; }
+.costSide { text-align: right; white-space: nowrap; }
+.costSide .small { white-space: nowrap; }
+/* Receipt photo buttons: the camera button is the obvious first action on a phone. */
+.receiptActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+.camBtn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 700; font-size: 16px; cursor: pointer; }
+.camBtn.alt { background: var(--surface2); color: var(--ink); border: 1px solid var(--line); }

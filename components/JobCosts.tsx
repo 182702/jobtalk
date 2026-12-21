@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { compressReceipt } from "@/lib/compress-receipt";
@@ -219,13 +220,13 @@ export function JobCosts({
         {expenses.map((e) => {
           const missing = e.kind === "labor" && e.amount_cents === 0 && !!e.hours;
           return (
-            <li key={e.id} className="item" style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid var(--line, #2a2a2a)" }}>
-              <div style={{ minWidth: 0, flex: "1 1 160px" }}>
+            <li key={e.id} className="item costRow">
+              <div className="costMain">
                 <div>{e.description} <span className="pill">{kindLabel(e.kind)}</span></div>
                 {e.hours ? <div className="muted small">{e.hours} {T("hours")}</div> : null}
               </div>
-              <div style={{ textAlign: "right" }}>
-                {missing ? <div className="warn">{T("Missing cost")}</div> : <div>{money(e.amount_cents)}</div>}
+              <div className="costSide">
+                {missing ? <div className="warn">{T("Missing cost")}</div> : <div className="jobAmt">{money(e.amount_cents)}</div>}
                 <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", marginTop: 4 }}>
                   <button type="button" className="alt small" onClick={() => startEdit(e)} disabled={busy}>{T("Edit")}</button>
                   <button type="button" className="alt small" onClick={() => deleteExpense(e)} disabled={busy}>{T("Delete")}</button>
@@ -274,10 +275,17 @@ export function JobCosts({
           {expenses.map((e) => <option key={e.id} value={e.id}>{e.description}</option>)}
         </select>
       </div>
-      <label className="fileBtn" style={{ display: "inline-block" }}>
-        {T("Add receipt photo")}
-        <input className="fileHidden" type="file" accept="image/*" disabled={busy} onChange={(e) => { uploadReceipt(e.target.files?.[0]); e.target.value = ""; }} />
-      </label>
+      <div className="receiptActions">
+        <label className="btn camBtn">
+          <Icon name="camera" size={20} />
+          {T("Take photo")}
+          <input className="fileHidden" type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => { uploadReceipt(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        <label className="btn alt camBtn">
+          {T("Choose from photos")}
+          <input className="fileHidden" type="file" accept="image/*" disabled={busy} onChange={(e) => { uploadReceipt(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+      </div>
       {receipts.length === 0 && <p className="muted small">{T("No receipt photos yet.")}</p>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 8, marginTop: 8 }}>
         {receipts.map((r) => (

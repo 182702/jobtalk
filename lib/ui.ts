@@ -31,6 +31,8 @@ export const ES: Record<string, string> = {
   "Add cost": "Agregar costo",
   "Add costs to see profit": "Agregue costos para ver la ganancia",
   "Add receipt photo": "Agregar foto del recibo",
+  "Choose from photos": "Elegir de fotos",
+  "Take photo": "Tomar foto",
   "Amount": "Monto",
   "Attach to cost (optional)": "Asociar a un costo (opcional)",
   "Check the expense and try again.": "Revise el costo e intente de nuevo.",
