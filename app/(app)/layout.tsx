@@ -67,7 +67,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </header>
       {children}
       {user && !locked && <FeedbackButton lang={lang} placement="float" />}
-      {user && prof && (
+      {user && prof && !locked && (
         <OfflineSync userId={user.id} hourlyRateCents={prof.hourly_rate_cents ?? 0} taxRateBps={prof.tax_rate_bps ?? 0} />
       )}
     </div>

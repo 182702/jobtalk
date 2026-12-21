@@ -2,6 +2,7 @@
 
 import { Icon } from "@/components/Icon";
 import { useRouter } from "next/navigation";
+import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { useState } from "react";
 import { compressReceipt } from "@/lib/compress-receipt";
 import { EXPENSE_KINDS, parseDollarsToCents, type ExpenseKind, type ProfitSummary } from "@/lib/job-costs";
@@ -266,7 +267,7 @@ export function JobCosts({
       {msg.err && <div className="err">{msg.err}</div>}
       {msg.ok && <div className="okmsg">{msg.ok}</div>}
 
-      <h3 style={{ margin: "14px 0 6px" }}>{T("Receipt photos")}</h3>
+      <CollapsibleCard nested defaultOpen={false} title={T("Receipt photos")} chip={receipts.length ? String(receipts.length) : T("None yet")}>
       <p className="muted small" style={{ marginTop: 0 }}>{T("Private. Photos are shrunk to 2 MB or less. They stay until you delete them. Deleting an invoice is blocked while receipts exist.")}</p>
       <div className="field">
         <label htmlFor="receipt-for">{T("Attach to cost (optional)")}</label>
@@ -298,6 +299,7 @@ export function JobCosts({
           </div>
         ))}
       </div>
+      </CollapsibleCard>
       {previewId && (
         <div
           role="dialog"

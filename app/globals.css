@@ -321,7 +321,7 @@ input.miss { border-color: var(--danger); background: var(--danger-bg); }
 .sigDone button { min-height: 36px; padding: 4px 12px; font-size: 13px; }
 
 /* Customer signature sheet: white like paper. */
-.signSheet { position: fixed; inset: 0; z-index: 60; background: #fff; color: #111827; overflow-y: auto; padding: 16px; padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+.signSheet { background: #fff; color: #111827; border-radius: 16px; padding: 18px; }
 .signInner { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 .signSheet h2 { margin: 6px 0 0; font-size: 24px; color: #111827; }
 .signStatement { margin: 0; font-size: 17px; line-height: 1.5; }
@@ -518,8 +518,21 @@ body:has(.appShell[data-theme="light"]) { background: #f3f1ec; color: #101114; }
 /* Signing page and lock page: the customer sees only the sign sheet, no app chrome. */
 body:has(.signPage) .topbar, body:has(.signPage) .tabbar, body:has(.signPage) .fbBtn, body:has(.signPage) .fbTop { display: none !important; }
 body:has(.lockPage) .fbBtn, body:has(.lockPage) .fbTop { display: none !important; }
-.signSheetPage { position: static; min-height: 100vh; overflow: visible; }
 .signPage { max-width: 560px; margin: 0 auto; padding: 16px; }
 .lockPage { max-width: 440px; margin: 0 auto; padding: 24px 16px; }
 .lockCard { display: flex; flex-direction: column; gap: 12px; }
 .lockCard form { display: flex; flex-direction: column; gap: 10px; }
+
+/* Collapsible invoice sections: a native <details> card. The chip shows the status when folded. */
+.collapsible > summary.collapsibleHead { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; }
+.collapsible > summary.collapsibleHead::-webkit-details-marker { display: none; }
+.collapsible > summary.collapsibleHead:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+.collapsibleTitle { flex: 1 1 auto; min-width: 0; font-family: var(--font-display), system-ui, sans-serif; font-size: 20px; font-weight: 700; color: var(--ink); }
+.collapsibleChip { font-size: 13px; font-weight: 600; color: var(--mute); white-space: nowrap; }
+.collapsibleChev { color: var(--accent); font-size: 16px; transition: transform 0.15s ease; }
+.collapsible[open] > summary .collapsibleChev { transform: rotate(180deg); }
+.collapsibleBody { margin-top: 12px; }
+.collapsible.nested { background: transparent; box-shadow: none; border: 1px solid var(--line); padding: 10px 12px; margin: 12px 0 0; }
+.collapsible.nested > summary.collapsibleHead { min-height: 40px; }
+.collapsible.nested > summary .collapsibleTitle { font-size: 16px; }
+.collapsible.nested > .collapsibleBody { margin-top: 8px; }

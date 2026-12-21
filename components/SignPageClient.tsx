@@ -10,7 +10,6 @@ export function SignPageClient({ invoice, kind, uiLang }: { invoice: InvoiceWith
   const router = useRouter();
   return (
     <SignSheet
-      inline
       invoice={invoice}
       kind={kind}
       uiLang={uiLang}

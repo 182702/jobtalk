@@ -14,6 +14,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const res = []; let lastStep = 'start'; const ok = (c, m) => { res.push(!!c); lastStep = m; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const rest = (p, init = {}) => fetch(API + '/rest/v1/' + p, { ...init, headers: { ...H, ...(init.headers || {}) } });
 async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; }
+// Opens a collapsible invoice card by tapping its heading, if it is folded.
+async function expand(p, title) {
+  const d = p.locator('details.collapsible', { hasText: title }).first();
+  if (!(await d.evaluate((e) => e.open))) await d.locator('summary').click();
+  await p.waitForFunction((t) => [...document.querySelectorAll('details.collapsible')].some((e) => e.open && e.innerText.includes(t)), title, { timeout: 5000 });
+}
 const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Receipt photos|Customer signature|Profit|Mobile Customer|Other Customer/;
 
 (async () => {
@@ -48,6 +54,7 @@ const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Rec
     }));
     ok(amounts.length >= 3 && amounts.every((a) => a.h < a.fs * 1.8), `${width}px: every money amount is on one line (${amounts.map((a) => `${a.t} h=${Math.round(a.h)} fs=${a.fs}`).join('; ')})`);
     ok(amounts.every((a) => !a.overflow), `${width}px: no money amount overflows its card`);
+    await expand(p, 'Receipt photos');
     const cam = await p.evaluate(() => { const i = document.querySelector('input[capture=environment]'); const l = i && i.closest('label'); if (!l) return null; return { h: l.getBoundingClientRect().height, text: l.innerText.trim() }; });
     ok(cam && cam.h >= 44 && /Take photo|Tomar foto/.test(cam.text), `${width}px: clear camera button "Take photo" is at least 44px tall (${cam ? cam.h : 'missing'})`);
     await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await sleep(300);
@@ -67,6 +74,7 @@ const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Rec
   const isLock = () => p.evaluate(() => location.pathname === '/signing-lock');
   const startSigning = async (label) => {
     await p.goto(B + '/invoices/' + invId); await p.waitForSelector('text=Job costs (private)');
+    await expand(p, 'Customer signature');
     await p.click(`button:has-text("${label}")`);
     await p.waitForURL('**/invoices/' + invId + '/sign', { timeout: 15000 }); await p.waitForSelector('.signPage');
   };
@@ -82,6 +90,16 @@ const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Rec
   // Refresh: stays on the signing page, still no private data.
   await p.reload(); await p.waitForSelector('.signPage', { timeout: 15000 });
   ok(!PRIVATE.test(await bodyText()) && (await p.evaluate(() => location.pathname.endsWith('/sign'))), 'refresh while signing: stays on the customer screen with no private data');
+  // What the server sends, not just what is shown: the raw customer-screen HTML (including the
+  // server-rendered data for the page) must hold no costs, receipts, profit or other customers.
+  const rawSign = await p.reload({ waitUntil: 'domcontentloaded' }); const signHtml = await rawSign.text();
+  const RAW_PRIVATE = [/Secret supplier copper/, /job_expenses|job_receipts|storage_path/, /contractor_cost/, /Recorded costs|Job costs \(private\)/, new RegExp(uid), /Other Customer/, /hourly_rate_cents|labor_hourly_cost/];
+  const leaked = RAW_PRIVATE.filter((re) => re.test(signHtml)).map(String);
+  ok(signHtml.length > 1000 && leaked.length === 0, `signing: the customer screen's raw HTML and server data hold no private fields (${leaked.length ? 'leaked ' + leaked.join(' ') : 'clean'})`);
+  // Private receipt and cost requests are refused by the server while locked (not just hidden).
+  const receiptStatus = await p.evaluate(async (id) => (await fetch(`/api/invoices/${id}/receipts/00000000-0000-4000-8000-000000000000`)).status, invId);
+  ok(receiptStatus === 423, `signing: a private receipt request is refused by the server (status ${receiptStatus})`);
+
   // Direct navigation to private pages and the API: refused while signing mode is on.
   for (const path of ['/invoices/' + invId, '/invoices', '/customers', '/settings', '/leads']) {
     await p.goto(B + path); await sleep(500);
@@ -115,6 +133,8 @@ const PRIVATE = /Job costs \(private\)|Secret supplier copper|Recorded costs|Rec
   await p.click('button:has-text("Cancel")'); await p.waitForURL('**/signing-lock', { timeout: 15000 });
   ok((await sigCount()) === 0 && !PRIVATE.test(await bodyText()), 'cancel: returns to the lock page, no signature saved, no private data');
 
+  const lockHtml = await (await p.reload({ waitUntil: 'domcontentloaded' })).text();
+  ok(!/Mobile Customer|Other Customer|Secret supplier|Job costs \(private\)/.test(lockHtml), 'signing: the lock page HTML holds no customer, invoice or cost data');
   // Leaving signing mode needs the contractor's password: a wrong one is refused.
   await unlockWith('not-the-password');
   await p.waitForSelector('text=That password is not right.', { timeout: 10000 }).catch(() => {});

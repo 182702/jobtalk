@@ -6,6 +6,7 @@ import { InvoiceEditor } from "@/components/InvoiceEditor";
 import { InvoiceView } from "@/components/InvoiceView";
 import { LocalTime } from "@/components/LocalTime";
 import { PaymentsCard } from "@/components/PaymentsCard";
+import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { QrSheet } from "@/components/QrSheet";
 import { invoiceLang } from "@/lib/i18n";
 import { businessName, isEstimate, missingPriceCount } from "@/lib/invoice";
@@ -258,8 +259,12 @@ export function InvoiceActions({
         {msg.ok && <div className="okmsg">{msg.ok}</div>}
       </div>
       {invoice.payments !== undefined && !est && missing === 0 && <PaymentsCard invoice={invoice} uiLang={uiLang} />}
-      <div className="card noprint">
-        <h2 style={{ marginTop: 0 }}>{T("Customer signature")}</h2>
+      <CollapsibleCard
+        title={T("Customer signature")}
+        chip={signed("approve") && signed("complete") ? T("Approved and complete") : signed("approve") ? T("Approved") : signed("complete") ? T("Work complete") : T("Not signed")}
+        defaultOpen={false}
+        className="noprint"
+      >
         <p className="muted small" style={{ marginTop: 0 }}>
           {T("Hand your phone to the customer: before the job to approve the price, after the job to confirm the work is done.")}
         </p>
@@ -279,7 +284,7 @@ export function InvoiceActions({
             ),
           )}
         </div>
-      </div>
+      </CollapsibleCard>
       <InvoiceView invoice={invoice} profile={profile} holdTotal uiLang={uiLang} />
       {invoice.original_note && (
         <details className="card noprint">

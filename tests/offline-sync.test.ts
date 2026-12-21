@@ -255,6 +255,37 @@ describe("authentication outage", () => {
     expect(await repo.pendingCount()).toBe(0);
   });
 
+  it("keeps a draft while signing mode is on (423), marks why it waits, and sends it once after the owner signs in again", async () => {
+    const repo = newRepo();
+    const server = fakeServer();
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    server.state.session = "acct-a";
+    const original = server.fetch;
+    let locked = true;
+    const gated = (async (url: string, init?: RequestInit) => {
+      // Signing mode: the server refuses private routes with 423 until the owner re-authenticates.
+      if (url === "/api/invoices" && locked) return new Response("{}", { status: 423 });
+      return original(url, init);
+    }) as unknown as typeof fetch;
+    const first = await runSync({ ...deps(repo, server), fetch: gated });
+    expect(first.outcome).toBe("offline");
+    const [waiting] = await repo.listQueue("acct-a");
+    expect(waiting.status).toBe("pending"); // not failed, not invalid: the draft is kept
+    expect(waiting.lastError).toBe("signing-locked");
+    expect(await repo.pendingCount("acct-a")).toBe(1);
+    expect(server.rows).toEqual([]); // nothing was saved while locked
+    // Still locked: another sync attempt keeps the draft and saves nothing.
+    await runSync({ ...deps(repo, server), fetch: gated });
+    expect(server.rows).toEqual([]);
+    expect(await repo.pendingCount("acct-a")).toBe(1);
+    // The owner signs in again: the draft is sent exactly once.
+    locked = false;
+    const second = await runSync(deps(repo, server));
+    expect(second.outcome).toBe("synced");
+    expect(server.rows.length).toBe(1);
+    expect(await repo.pendingCount()).toBe(0);
+  });
+
   it("a 401 from an expired session still signs the phone out, but keeps the invoices", async () => {
     const repo = newRepo();
     const server = fakeServer();

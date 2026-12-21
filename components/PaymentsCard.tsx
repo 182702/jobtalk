@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/invoice";
 import { balanceCents, paidCents, PAYMENT_METHODS, type PaymentMethod } from "@/lib/payments";
 import type { InvoiceWithItems } from "@/lib/types";
 import { translator, type UiLang } from "@/lib/ui";
+import { CollapsibleCard } from "@/components/CollapsibleCard";
 
 const METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: "Cash",
@@ -72,8 +73,12 @@ export function PaymentsCard({ invoice, uiLang }: { invoice: InvoiceWithItems; u
   }
 
   return (
-    <div className="card noprint">
-      <h2 style={{ marginTop: 0 }}>{T("Payments")}</h2>
+    <CollapsibleCard
+      title={T("Payments")}
+      chip={owed > 0 ? `${T("Balance due")} ${formatCents(owed)}` : T("Paid")}
+      defaultOpen={false}
+      className="noprint"
+    >
       {payments.length > 0 ? (
         <div className="list" style={{ marginBottom: 10 }}>
           {payments.map((p) => (
@@ -151,6 +156,6 @@ export function PaymentsCard({ invoice, uiLang }: { invoice: InvoiceWithItems; u
           {error}
         </div>
       )}
-    </div>
+    </CollapsibleCard>
   );
 }
