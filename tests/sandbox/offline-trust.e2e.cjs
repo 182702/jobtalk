@@ -128,6 +128,7 @@ const saveDraft = async (ctx, p, expectQueue, { stayOffline = true } = {}) => {
     const expiredDraft = await draftAttempt(p, DANA);
     ok(expiredDraft.editor && expiredDraft.email === '', 'expiry: a new draft does NOT get the cached customer email (was RISK-OBSERVED)');
     ok(expiredDraft.editor || expiredDraft.error, 'expiry: draft creation still answers (no silent failure)');
+    known('after expiry WITH a live session: the cached hourly rate and tax rate still price new offline drafts (the owner\'s own session). Keeping rates is a trade-off: removing them stops offline pricing until the next online visit.');
     await ctx.setOffline(false);
     // The phone's next online visit refreshes the cache (legitimate caching, not a leak).
     await p.goto(B + '/new'); await p.waitForSelector('#note');
@@ -147,6 +148,10 @@ const saveDraft = async (ctx, p, expectQueue, { stayOffline = true } = {}) => {
     const sharedDraft = await draftAttempt(p, DANA);
     ok(!sharedDraft.editor, 'shared phone, no session: no draft editor opens (was RISK-OBSERVED: email was filled)');
     ok(sharedDraft.error.includes('Sign in on this phone'), 'shared phone, no session: the user is told to sign in on this phone');
+    // Business name and pricing are cached too. With nobody signed in they must not appear on screen.
+    const sharedScreen = await p.evaluate(() => document.body.innerText);
+    ok(!sharedScreen.includes('Lanzo Plumbing'), 'shared phone, no session: cached business name is not shown');
+    ok(!sharedScreen.includes('$85') && !sharedScreen.includes('85.00'), 'shared phone, no session: cached hourly rate is not shown');
     ok((await readPhone(p)).queue.length === queueBefore, 'shared phone, no session: no draft is created or assigned to account A');
     ok(!(await readPhone(p)).queue.some(q => q.owner !== idA && q.customer_name === DANA), 'shared phone, no session: no draft for A\'s customer under any other owner');
     known('shared phone WITH a live session still on the phone (a different person using A\'s unlocked, signed-in phone): customer data is usable inside the window. Needs a device lock or re-auth decision.');
