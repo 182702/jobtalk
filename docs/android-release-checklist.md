@@ -38,6 +38,16 @@ Do not paste any password, key, token or service-role value anywhere. Describe y
     (in SQL: `select has_table_privilege('authenticated','public.signing_locks','DELETE')` must return false).
 14. Row counts unchanged from the last baseline: profiles 17, invoices 4, line_items 12, price_list 12 (update these numbers if the live counts have legitimately changed; tell me).
 
+## Phase 3b: environment names (names only, never values)
+- Confirm these exist in the production scope of Vercel: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY (live key), STRIPE_WEBHOOK_SECRET, STRIPE_CONNECT_WEBHOOK_SECRET,
+  RESEND_API_KEY, EMAIL_FROM (a verified sender), NEXT_PUBLIC_APP_URL, CRON_SECRET, ADMIN_EMAILS, SIGNUP_NOTIFY_EMAIL.
+- **CRON_SECRET must be set in production before promotion.** The reminder route now refuses every call without it.
+  Without it, the daily reminder cron stops (it fails closed, on purpose).
+- STRIPE_API_HOST must NOT exist in production (it points Stripe at a test mock).
+- PLATFORM_FEE_BPS must be unset or 0 unless you approve a fee.
+- Preview scope must not contain the production service-role key, live Stripe, Resend or Anthropic keys.
+
 ## Phase 4: code (APPROVAL)
 15. APPROVAL: merge `feature/cost-tracking` into `main` and push. (Both projects build the merge commit; neither is promoted yet.)
     Vercel builds a new production deployment that is NOT attached to the domain.
