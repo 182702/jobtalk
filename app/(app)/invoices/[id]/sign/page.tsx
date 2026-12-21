@@ -19,9 +19,18 @@ export default async function SignInvoicePage({ params }: { params: Promise<{ id
   const invoice = await loadInvoice(supabase, id);
   if (!invoice) notFound();
   const lang = await getUiLang();
+  // Only what the customer's screen needs is sent to the browser: not the owner's account id,
+  // rates, costs or any other field of the invoice row.
+  const forCustomer = {
+    id: invoice.id,
+    language: invoice.language,
+    total_cents: invoice.total_cents,
+    customer_name: invoice.customer_name,
+    signatures: (invoice.signatures ?? []).map((s) => ({ kind: s.kind, signer_name: s.signer_name })),
+  };
   return (
     <main className="signPage">
-      <SignPageClient invoice={invoice} kind={lock.kind === "complete" ? "complete" : "approve"} uiLang={lang} />
+      <SignPageClient invoice={forCustomer} kind={lock.kind === "complete" ? "complete" : "approve"} uiLang={lang} />
     </main>
   );
 }

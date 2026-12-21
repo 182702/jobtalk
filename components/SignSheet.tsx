@@ -3,13 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
-import type { InvoiceWithItems, SignatureKind } from "@/lib/types";
+import type { SignatureKind } from "@/lib/types";
 import { translator, type UiLang } from "@/lib/ui";
 
 function today(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+/** The only invoice fields the customer's signing screen receives (no owner id, costs or rates). */
+export type SignSheetInvoice = {
+  id: string;
+  language?: "en" | "es";
+  total_cents: number;
+  customer_name: string;
+  signatures?: { kind: SignatureKind; signer_name: string }[];
+};
 
 /**
  * Full-screen sheet the contractor hands to the customer. The wording is in the
@@ -23,7 +32,7 @@ export function SignSheet({
   onDone,
   onCancel,
 }: {
-  invoice: InvoiceWithItems;
+  invoice: SignSheetInvoice;
   kind: SignatureKind;
   uiLang: UiLang;
   onDone: () => void;
