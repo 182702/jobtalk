@@ -145,6 +145,7 @@ const saveDraft = async (ctx, p, expectQueue, { stayOffline = true } = {}) => {
     ok(!sharedText.includes(DANA) && !sharedText.includes(DANA_EMAIL), 'shared phone, no session, inside window: no customer name or email on /offline');
     const sharedPhone = await readPhone(p);
     ok(sharedPhone.settings && sharedPhone.settings.customers.length === 0, 'shared phone, no session: cached customers are not kept for an unsigned phone');
+    ok(sharedPhone.settings && sharedPhone.settings.hourlyRateCents === 8500, 'shared phone, no session: rates are kept (only customer data is removed)');
     const sharedDraft = await draftAttempt(p, DANA);
     ok(!sharedDraft.editor, 'shared phone, no session: no draft editor opens (was RISK-OBSERVED: email was filled)');
     ok(sharedDraft.error.includes('Sign in on this phone'), 'shared phone, no session: the user is told to sign in on this phone');
