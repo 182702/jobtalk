@@ -110,6 +110,20 @@ begin
   exception when check_violation then ok := true; end;
   assert ok, 'receipt over 2 MB rejected'; pass := pass + 1;
 
+  -- 11. A receipt cannot link to another user's expense (expense must be the same owner and invoice).
+  reset role;
+  insert into public.job_expenses (id, user_id, invoice_id, kind, description, amount_cents)
+    values ('e0000000-0000-4000-8000-0000000000c1', ua, ia, 'material', 'A only', 100);
+  set local role authenticated;
+  perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
+  begin
+    insert into public.job_receipts (user_id, invoice_id, expense_id, storage_path, bytes, mime)
+      values (ub, ib, 'e0000000-0000-4000-8000-0000000000c1', ub::text || '/xt/z.jpg', 10, 'image/jpeg');
+    ok := false;
+  exception when insufficient_privilege or check_violation then ok := true; end;
+  assert ok, 'receipt cannot link to another user expense'; pass := pass + 1;
+  reset role;
+
   raise notice 'PASS % RLS and integrity checks', pass;
 end $$;
 rollback;

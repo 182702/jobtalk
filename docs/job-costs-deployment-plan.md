@@ -1,5 +1,8 @@
 # Job costs: production deployment and rollback plan
 
+> **Superseded in part by `docs/0018-runbook-v2.md`** (reconciled production state, amended 0018 receipt ownership check, Preview review, updated sequence and rollback for both Vercel projects). Where they differ, use the v2 runbook. Nothing has been applied.
+
+
 Status: **not approved.** Nothing here has been run against production.
 Branch: `feature/cost-tracking` (local only). Scope: migration `0018_job_costs.sql`, the job-cost app code, and the Settings labor-cost card.
 

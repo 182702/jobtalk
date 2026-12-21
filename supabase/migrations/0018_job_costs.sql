@@ -49,10 +49,18 @@ create policy "job expenses: owner" on public.job_expenses for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id and exists (select 1 from public.invoices i where i.id = invoice_id and i.user_id = auth.uid()));
 
+create index if not exists job_receipts_expense_idx on public.job_receipts (expense_id);
+
 drop policy if exists "job receipts: owner" on public.job_receipts;
 create policy "job receipts: owner" on public.job_receipts for all
   using (auth.uid() = user_id)
-  with check (auth.uid() = user_id and exists (select 1 from public.invoices i where i.id = invoice_id and i.user_id = auth.uid()));
+  with check (
+    auth.uid() = user_id
+    and exists (select 1 from public.invoices i where i.id = invoice_id and i.user_id = auth.uid())
+    and (expense_id is null or exists (
+      select 1 from public.job_expenses e
+      where e.id = expense_id and e.user_id = auth.uid() and e.invoice_id = job_receipts.invoice_id))
+  );
 
 revoke all on public.contractor_cost_settings, public.job_expenses, public.job_receipts from anon, public;
 grant select, insert, update, delete on public.contractor_cost_settings, public.job_expenses, public.job_receipts to authenticated;

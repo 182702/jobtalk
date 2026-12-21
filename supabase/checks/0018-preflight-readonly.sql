@@ -10,6 +10,10 @@ union all select 'receipts storage bucket',
   case when exists (select 1 from storage.buckets where id = 'receipts') then 'PRESENT' else 'ABSENT' end
 union all select 'storage.buckets table present', case when to_regclass('storage.buckets') is null then 'ABSENT' else 'PRESENT' end
 union all select 'storage.objects table present', case when to_regclass('storage.objects') is null then 'ABSENT' else 'PRESENT' end
+union all select 'storage.buckets.allowed_mime_types column (needed by 0018)',
+  case when exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name = 'allowed_mime_types') then 'PRESENT' else 'ABSENT' end
+union all select 'storage.buckets.file_size_limit column (needed by 0018)',
+  case when exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name = 'file_size_limit') then 'PRESENT' else 'ABSENT' end
 union all select 'invoices table (dependency)', case when to_regclass('public.invoices') is null then 'ABSENT' else 'PRESENT' end
 union all select 'profiles table (dependency)', case when to_regclass('public.profiles') is null then 'ABSENT' else 'PRESENT' end
 union all select 'invoice_payments table (expected ABSENT by owner decision)', case when to_regclass('public.invoice_payments') is null then 'ABSENT' else 'PRESENT' end
