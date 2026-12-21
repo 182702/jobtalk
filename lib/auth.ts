@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { notifyIfNewSignup } from "@/lib/notify-signup";
 import { createClient } from "@/lib/supabase/server";
+import { classifySession, type SessionState } from "@/lib/session-state";
+
+export type { SessionState };
 import type { Profile } from "@/lib/types";
 
 /** For pages: returns the user and profile, or redirects to login. */
@@ -16,6 +19,11 @@ export async function requireProfile(): Promise<{ supabase: Awaited<ReturnType<t
   // First time a new account opens the app: email the owner (after the page is sent).
   if ((profile as Profile).signup_notified_at === null) after(() => notifyIfNewSignup(profile as Profile));
   return { supabase, profile: profile as Profile };
+}
+
+export async function sessionState(supabase: Awaited<ReturnType<typeof createClient>>): Promise<SessionState> {
+  const { data, error } = await supabase.auth.getUser();
+  return classifySession({ user: data.user, error });
 }
 
 /** For route handlers: returns the user or null (caller responds 401). */

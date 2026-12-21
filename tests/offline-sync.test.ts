@@ -12,9 +12,10 @@ type Row = { userId: string; requestKey: string | null; customer_name: string; i
 function fakeServer() {
   const rows: Row[] = [];
   const posted: (string | null)[] = [];
-  const state = { session: null as string | null, dropNextPostAfterSave: false, posts: 0 };
+  const state = { session: null as string | null, dropNextPostAfterSave: false, posts: 0, authDown: false };
   const fetchImpl = (async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : {};
+    if (state.authDown && (url === "/api/offline-check" || url === "/api/invoices")) return new Response("{}", { status: 503 });
     if (url === "/api/offline-check") {
       if (!state.session) return new Response("{}", { status: 401 });
       return Response.json({ userId: state.session });
@@ -214,6 +215,55 @@ describe("offline", () => {
     const r = await runSync(deps(repo, server, false));
     expect(r.outcome).toBe("offline");
     expect(server.state.posts).toBe(0);
+    expect(await repo.pendingCount("acct-a")).toBe(1);
+  });
+});
+
+describe("authentication outage", () => {
+  it("keeps the phone's rates, customers and waiting invoices, and uploads nothing", async () => {
+    const repo = newRepo();
+    const server = fakeServer();
+    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [{ name: "Dana Smith", email: "" }] });
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    server.state.session = "acct-a";
+    server.state.authDown = true;
+    const r = await runSync(deps(repo, server));
+    expect(r.outcome).toBe("offline");
+    expect(server.state.posts).toBe(0); // the outage is detected before any upload
+    expect((await repo.getSettings())?.userId).toBe("acct-a");
+    expect(await repo.pendingCount("acct-a")).toBe(1);
+  });
+
+  it("keeps a draft that failed with 503 and sends it exactly once after reconnecting", async () => {
+    const repo = newRepo();
+    const server = fakeServer();
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    server.state.session = "acct-a";
+    const original = server.fetch;
+    let posts = 0;
+    const flaky = (async (url: string, init?: RequestInit) => {
+      if (url === "/api/invoices" && posts++ === 0) return new Response("{}", { status: 503 });
+      return original(url, init);
+    }) as unknown as typeof fetch;
+    const first = await runSync({ ...deps(repo, server), fetch: flaky });
+    expect(first.outcome).toBe("offline");
+    expect(await repo.pendingCount("acct-a")).toBe(1);
+    expect(server.rows).toEqual([]); // nothing was saved
+    const second = await runSync(deps(repo, server));
+    expect(second.outcome).toBe("synced");
+    expect(server.rows.length).toBe(1);
+    expect(await repo.pendingCount()).toBe(0);
+  });
+
+  it("a 401 from an expired session still signs the phone out, but keeps the invoices", async () => {
+    const repo = newRepo();
+    const server = fakeServer();
+    await repo.saveSettings({ userId: "acct-a", businessName: "A Co", hourlyRateCents: 8500, taxRateBps: 825, customers: [] });
+    await repo.enqueue("acct-a", draft("Dana Smith"));
+    // no session: the server answers 401 (expired or signed out)
+    const r = await runSync(deps(repo, server));
+    expect(r.outcome).toBe("signed-out");
+    expect(await repo.getSettings()).toBeNull();
     expect(await repo.pendingCount("acct-a")).toBe(1);
   });
 });

@@ -404,6 +404,7 @@ export const ES: Record<string, string> = {
   "Plans": "Planes",
   "Please sign in again.": "Inicie sesión de nuevo.",
   "Please sign in.": "Inicie sesión.",
+  "Couldn't reach the server to check your sign-in. Try again.": "No pudimos verificar su sesión. Intente de nuevo.",
   "Price missing": "Falta precio",
   "Qty": "Cant.",
   "Rate $": "Precio $",

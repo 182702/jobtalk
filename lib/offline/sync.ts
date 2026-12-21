@@ -110,6 +110,12 @@ async function runSyncOnce(deps: SyncDeps): Promise<SyncResult> {
       connectionLost = true;
       break;
     }
+    if (res.status === 503) {
+      // Sign-in could not be checked (outage). Nothing was saved: keep the draft to send again later.
+      await repo.updateItem({ ...sending, status: "pending", lastError: "auth-unavailable" });
+      connectionLost = true;
+      break;
+    }
     if (res.status === 401) {
       await repo.updateItem({ ...sending, status: "pending" });
       await keepOnlyAccount(repo, null);

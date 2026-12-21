@@ -1,8 +1,9 @@
 // Run with a local app on port 3123 and the sandbox API. D must be a folder holding api_url.txt and svc_key.txt (sandbox only, never production).
+const { assertSandbox } = require('./guard.cjs'); assertSandbox(process.env.VBP_APP || 'http://localhost:3123');
 // Browser test: invalid offline draft -> "Needs a fix" -> Fix and resubmit -> one corrected invoice.
 // Synthetic account only. Local sandbox API and local app (port 3123). Uses no paid services.
 const { chromium } = require('/opt/node-tools/node_modules/playwright'); const fs = require('fs');
-const D = process.env.D; const B = 'http://localhost:3123';
+const D = process.env.VBP_SANDBOX_DIR; const B = process.env.VBP_APP || 'http://localhost:3123';
 const API = fs.readFileSync(D + '/api_url.txt', 'utf8').trim(), KEY = fs.readFileSync(D + '/svc_key.txt', 'utf8').trim();
 const H = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
 const res = []; const ok = (c, m) => { res.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m); };
