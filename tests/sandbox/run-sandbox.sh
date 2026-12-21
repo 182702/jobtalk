@@ -48,6 +48,21 @@ step "RLS tests (sandbox database)"
 docker exec -i supabase_db_jobtalk psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q \
   < "$REPO/supabase/tests/0018_job_costs_rls.sql" >"$OUT/rls.log" 2>&1; record "RLS 0018" $?
 
+# 2b. Receipt fixtures generated into the run folder (not committed binaries).
+#     receipt-big.jpg is deliberately over 2 MB to test the server limit.
+step "receipt fixtures"
+python3 - "$OUT" <<'PY' && record "receipt fixtures" 0 || record "receipt fixtures" 1
+import sys, os, random
+from PIL import Image
+out = sys.argv[1]
+rnd = random.Random(7)
+big = Image.frombytes("RGB", (3000, 2000), bytes(rnd.getrandbits(8) for _ in range(3000 * 2000 * 3)))
+big.save(os.path.join(out, "receipt-big.jpg"), quality=95)
+small = Image.new("RGB", (400, 300), (240, 240, 235))
+small.save(os.path.join(out, "receipt-small.png"))
+print("big", os.path.getsize(os.path.join(out, "receipt-big.jpg")), "bytes")
+PY
+
 # 3. Build from the committed HEAD only.
 step "build from committed HEAD"
 rm -rf "$BUILD" && mkdir -p "$BUILD"
