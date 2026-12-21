@@ -35,6 +35,26 @@ Rollback limits:
   that does not read `signing_locks`. Running it while the new build is live locks every signed-in contractor out.
 - Neither migration changes existing invoices, customers or payments. Rollback of the app alone needs no database change.
 
+### 2a. Formatting exception: create_invoice md5 (reconciled)
+
+The production `create_invoice(jsonb,jsonb)` function text differs from the rehearsed text only by
+accumulated leading indentation. Reported read-only result (ChatGPT, against production, 2026-12-21):
+`md5(pg_get_functiondef(...))` = `48f75404b4eb3a2cd5ac546d8f961dd9`. After removing the accumulated indentation,
+the text gives `a4c9278251fe9902afcaf52ca75a5e69` (expected) and `prosrc` md5 `22b96134fc3a517a04c4e28dd528b360`.
+
+Verified locally against migration 0015 (`supabase/migrations/0015_invoice_request_key.sql`, function block only):
+- Sandbox Postgres 17.11: functiondef md5 `a4c9278251fe9902afcaf52ca75a5e69`, prosrc md5 `22b96134fc3a517a04c4e28dd528b360`, length 2083.
+- Throwaway Postgres 15.8 container (removed afterward): same functiondef md5, so the server version does not change the hash.
+- Whitespace-only variants (CRLF, trailing spaces, tabs) each give different hashes, so a paste that alters whitespace
+  is a real way to get a different md5. The production text is therefore a formatting variant, not a logic variant.
+- The function body has no multi-line string literals and no nested dollar quoting. Its only multi-line text is inside
+  `--` comments, so leading-whitespace changes cannot change behavior.
+
+Decision: this is an accepted formatting exception. The production function is NOT overwritten. Do not run
+`create or replace` on it for this release. The expected md5 applies to the rehearsed text; production is
+functionally identical. Re-verify with the R3 query before 0018 and record the value. Limitation: the raw production
+text was read by ChatGPT, not by this repository; the reconciliation is as reported.
+
 ## 3. Backups and recovery
 - Tool: `scripts/termux-backup.sh` (read-only export, checksums, GnuPG AES-256). Procedure: `docs/restore-verification-log.md`.
 - Recovery point before this release: `20261218T0233Z` (14/14 checksums, encryption verified, two identical local copies).
