@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { notifyOfflineChanged, offlineRepo } from "@/lib/offline/idb";
+import { recordConfirmation } from "@/lib/offline/sync";
 import { syncNow } from "@/lib/offline/run";
 
 /** Waits for the service worker to store the offline page and its files. Returns true when stored. */
@@ -34,6 +35,12 @@ export function OfflineSync({ userId, hourlyRateCents, taxRateBps }: { userId: s
     let cancelled = false;
     const repo = offlineRepo();
     (async () => {
+      // The server rendered this page for `userId` just now, so that sign-in is confirmed. Record it
+      // here, not only in the background sync: if the phone loses signal before that sync runs, the
+      // confirmation would be missing and the cached customers would be purged offline.
+      try {
+        await recordConfirmation(repo, { userId }, Date.now());
+      } catch {}
       try {
         await repo.saveSettings({ userId, hourlyRateCents, taxRateBps });
       } catch {}

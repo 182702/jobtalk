@@ -112,6 +112,14 @@ const saveDraft = async (ctx, p, expectQueue, { stayOffline = true } = {}) => {
     ok(await until('A-first-visit-customer', async () => { const s = (await readPhone(p)).settings; return s && s.customers.some(c => c.name === DANA); }, 20000),
       'A: customer cached on the FIRST online visit (no second visit needed)');
     ok(await until('A-offline-ready', async () => offlineReady(p), 60000), 'A: offline page stored');
+    // Regression: the online sign-in is recorded on the phone during the first visit itself, not only
+    // by a later background sync. Without it, going offline right away purged the cached customers.
+    const confirmedNow = await p.evaluate(() => new Promise((resolve) => {
+      const r = indexedDB.open('voicebill-offline');
+      r.onsuccess = () => { const q = r.result.transaction(['kv'], 'readonly').objectStore('kv').get('status:confirmed'); q.onsuccess = () => resolve(q.result || null); q.onerror = () => resolve(null); };
+      r.onerror = () => resolve(null);
+    }));
+    ok(confirmedNow && confirmedNow.userId === idA, 'A: the online sign-in is recorded on the phone by the first visit (before going offline)');
 
     // ---- 1. Inside the window, session on the phone: legitimate offline invoice creation keeps working ----
     await ctx.setOffline(true);
