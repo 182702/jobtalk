@@ -87,7 +87,7 @@ SUITES="e2e-costs.e2e.cjs safety.e2e.cjs fix-resubmit.e2e.cjs reload-mid-upload.
 for s in $SUITES; do
   step "suite $s"
   reset
-  node "$REPO/tests/sandbox/$s" >"$OUT/$s.log" 2>&1
+  timeout 900 node "$REPO/tests/sandbox/$s" >"$OUT/$s.log" 2>&1
   code=$?
   tail -n 3 "$OUT/$s.log"
   record "$s" $code

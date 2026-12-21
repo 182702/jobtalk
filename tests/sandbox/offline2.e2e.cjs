@@ -3,6 +3,7 @@ const { assertSandbox } = require('./guard.cjs'); assertSandbox(process.env.VBP_
 const D = process.env.VBP_SANDBOX_DIR; const B = process.env.VBP_APP || 'http://localhost:3123';
 const API = fs.readFileSync(D + '/api_url.txt', 'utf8').trim(), KEY = fs.readFileSync(D + '/svc_key.txt', 'utf8').trim();
 const H = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+const sleep4s = () => new Promise(r => setTimeout(r, 4000));
 const res = []; const ok = (c, m) => { res.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const rnd = () => Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -23,7 +24,7 @@ const patch = (id, body) => fetch(API + '/rest/v1/profiles?id=eq.' + id, { metho
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 393, height: 852 }, serviceWorkers: 'allow' });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  let dialogAnswer = 'dismiss'; p.on('dialog', d => { if (dialogAnswer === 'accept') d.accept(); else d.dismiss(); });
+  let dialogAnswer = 'dismiss'; p.on('dialog', d => { console.log('DIALOG ' + d.type() + ' answer=' + dialogAnswer + ' ' + String(d.message()).slice(0, 60)); if (dialogAnswer === 'accept') d.accept(); else d.dismiss(); });
   const emailA = 'accta' + Date.now() + '@example.com', emailB = 'acctb' + Date.now() + '@example.com';
 
   // ---- Account A: online set-up ----
@@ -64,14 +65,18 @@ const patch = (id, body) => fetch(API + '/rest/v1/profiles?id=eq.' + id, { metho
   // ---- Sign-out warning ----
   await p.goto(B + '/settings'); await p.waitForSelector('button:has-text("Log out")', { timeout: 15000 });
   dialogAnswer = 'dismiss';
-  await p.click('button:has-text("Log out")');
+  await p.click('button:has-text("Log out")', { timeout: 10000, noWaitAfter: true });
   await p.waitForTimeout(1500);
   ok(p.url().includes('/settings'), 'sign-out warning: cancelling keeps you signed in');
   ok((await idbInfo(p)).queue === 1, 'cancelled sign-out keeps the waiting invoice');
   dialogAnswer = 'accept';
-  await p.click('button:has-text("Log out")');
-  await p.waitForURL((u) => !u.pathname.startsWith('/settings'), { timeout: 15000 }).catch(() => {});
-  const afterOut = await idbInfo(p);
+  // Fire the accepted sign-out without awaiting the browser's navigation promise (it stalls in this
+  // headless setup even though the server logs the logout). Then read the phone's storage from a
+  // second tab on the same origin.
+  p.click('button:has-text("Log out")', { timeout: 10000, noWaitAfter: true }).catch(() => {});
+  await sleep4s();
+  const p2 = await ctx.newPage(); await p2.goto(B + '/offline');
+  const afterOut = await idbInfo(p2);
   ok(afterOut.settings === false, 'sign-out removes rates and customers from the phone');
   ok(afterOut.queue === 1, 'sign-out keeps the waiting invoice (never deleted)');
   await ctx.unroute('**/api/invoices');
@@ -90,7 +95,7 @@ const patch = (id, body) => fetch(API + '/rest/v1/profiles?id=eq.' + id, { metho
   // B signs out (nothing of B's waiting, so no warning)
   dialogAnswer = 'dismiss';
   await p.goto(B + '/settings'); await p.waitForTimeout(800);
-  await p.click('button:has-text("Log out")');
+  await p.click('button:has-text("Log out")', { timeout: 10000, noWaitAfter: true });
   await p.waitForTimeout(1500);
 
   // ---- Account A signs back in: its draft uploads, exactly once ----
