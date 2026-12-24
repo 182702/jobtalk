@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOffline, findHours } from "@/lib/offline/rule-parse";
+import { computeTotals } from "@/lib/money";
 
 describe("offline parser", () => {
   it("reads the English example note", () => {
@@ -59,5 +60,81 @@ describe("offline parser", () => {
   it("an hourly rate written as $85/hr is a rate, not hours", () => {
     const r = parseOffline("Labor $85/hr for 2 hours", "en", 0);
     expect(r.items[0]).toEqual({ description: "Labor", quantity: 2, rate_cents: 8500 });
+  });
+});
+
+
+describe("offline calculation regressions", () => {
+  it.each([
+    ["two and a half hours at $85", "en"],
+    ["two and half hours at $85", "en"],
+    ["2.5 hours at $85", "en"],
+    ["dos horas y media a $85", "es"],
+  ] as const)("keeps fractional hours intact: %s", (note, lang) => {
+    const result = parseOffline(note, lang, 0);
+    expect(result.items).toEqual([
+      { description: lang === "es" ? "Mano de obra" : "Labor", quantity: 2.5, rate_cents: 8500 },
+    ]);
+    expect(computeTotals(result.items, 0).total_cents).toBe(21250);
+  });
+
+  it("keeps all charges in a water-heater transcript without punctuation", () => {
+    const result = parseOffline("Replaced water heater for Dana Smith 3 hours labor at $85 40-gallon heater $450 $40 disposal fee", "en", 0);
+    expect(result.customer_name).toBe("Dana Smith");
+    expect(result.items).toEqual([
+      { description: "Labor", quantity: 3, rate_cents: 8500 },
+      { description: "40-gallon heater", quantity: 1, rate_cents: 45000 },
+      { description: "Disposal fee", quantity: 1, rate_cents: 4000 },
+    ]);
+    expect(computeTotals(result.items, 0).total_cents).toBe(74500);
+    expect(computeTotals(result.items, 825).total_cents).toBe(80646);
+  });
+
+  it("keeps multiple amounts stated in dollars without punctuation", () => {
+    const result = parseOffline("3 hours at 85 dollars heater 450 dollars 40 dollars disposal fee", "en", 0);
+    expect(result.items.map(i => i.rate_cents)).toEqual([8500, 45000, 4000]);
+    expect(computeTotals(result.items, 0).total_cents).toBe(74500);
+  });
+
+  it("keeps Spanish labor and materials with no punctuation", () => {
+    const result = parseOffline("dos horas y media a $85 calentador $450 $40 de desecho", "es", 0);
+    expect(result.items.map(i => [i.quantity, i.rate_cents])).toEqual([[2.5, 8500], [1, 45000], [1, 4000]]);
+    expect(computeTotals(result.items, 0).total_cents).toBe(70250);
+  });
+
+  it("keeps thousands separators and cents inside the price", () => {
+    const result = parseOffline("3 hours at $85 per hour heater $1,450.50 $40 disposal fee", "en", 0);
+    expect(result.items.map(i => i.rate_cents)).toEqual([8500, 145050, 4000]);
+    expect(computeTotals(result.items, 0).total_cents).toBe(174550);
+  });
+
+  it("retains the duration when an explicit hourly rate precedes it", () => {
+    const result = parseOffline("Labor $85/hr for 2 hours filter $30", "en", 0);
+    expect(result.items).toEqual([
+      { description: "Labor", quantity: 2, rate_cents: 8500 },
+      { description: "Filter", quantity: 1, rate_cents: 3000 },
+    ]);
+    expect(computeTotals(result.items, 0).total_cents).toBe(20000);
+  });
+
+  it("handles price-first charges", () => {
+    const result = parseOffline("$40 disposal fee $50 travel fee", "en", 0);
+    expect(result.items).toEqual([
+      { description: "Disposal fee", quantity: 1, rate_cents: 4000 },
+      { description: "Travel fee", quantity: 1, rate_cents: 5000 },
+    ]);
+  });
+  it("does not count an explicitly stated invoice total as another charge", () => {
+    const result = parseOffline("3 hours at $85 heater $450 $40 disposal fee total $745", "en", 0);
+    expect(result.items.map(i => i.rate_cents)).toEqual([8500, 45000, 4000]);
+    expect(computeTotals(result.items, 0).total_cents).toBe(74500);
+  });
+
+  it("handles an hourly rate at the very start of a punctuation-free note", () => {
+    const result = parseOffline("$85/hr for 2 hours filter $30", "en", 0);
+    expect(result.items).toEqual([
+      { description: "Labor", quantity: 2, rate_cents: 8500 },
+      { description: "Filter", quantity: 1, rate_cents: 3000 },
+    ]);
   });
 });

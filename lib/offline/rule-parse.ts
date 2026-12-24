@@ -17,7 +17,9 @@ const NUMBER_WORDS: Record<string, number> = {
 const NUM = `\\d+(?:\\.\\d+)?|${Object.keys(NUMBER_WORDS).join("|")}`;
 // "3 hours", "two and a half hours", "dos horas y media", "2.5 hrs", "3 horas"
 const HOURS_RE = new RegExp(`\\b(${NUM})(\\s+and a half|\\s+and half)?\\s*(?:hours?|hrs?|horas?)\\b(\\s+y media)?`, "i");
-const MONEY_RE = /\$\s*(\d+(?:\.\d{1,2})?)|\b(\d+(?:\.\d{1,2})?)\s*(?:dollars|dólares|dolares|bucks)\b/i;
+const MONEY_RE = /\$\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)(?:\s*(?:dollars|dólares|dolares|bucks)\b)?|\b(\d+(?:,\d{3})*(?:\.\d{1,2})?)\s*(?:dollars|dólares|dolares|bucks)\b/i;
+const SUMMARY = "(?:(?:grand |invoice )?total(?: is)?|sub\\s*total|total general|total de la factura)";
+const RATE_SUFFIX_RE = /^\s*(?:\/\s*(?:hr|h|hour)|(?:per|an)\s+hour|por\s+hora)\b/i;
 const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 const NAME_RE = /\b(?:[Ff]or|[Pp]ara)\s+((?:[A-ZÁÉÍÓÚÑ][\p{L}'-]+)(?:\s+[A-ZÁÉÍÓÚÑ][\p{L}'-]+){0,2})/u;
 
@@ -41,16 +43,14 @@ export function findHours(clause: string): number | null {
 export function findMoneyCents(clause: string): number | null {
   const m = clause.match(MONEY_RE);
   if (!m) return null;
-  const dollars = parseFloat(m[1] ?? m[2]);
+  const dollars = parseFloat((m[1] ?? m[2]).replace(/,/g, ""));
   return Number.isFinite(dollars) ? Math.round(dollars * 100) : null;
 }
 
 function cleanDescription(clause: string): string {
   let s = clause
     .replace(EMAIL_RE, " ")
-    .replace(/\$\s*\d+(?:\.\d{1,2})?/g, " ")
-    .replace(/\b(?:dollars|dólares|dolares|bucks)\b/gi, " ")
-    .replace(/\b\d+(?:\.\d{1,2})?\s*(?:dollars|dólares|dolares|bucks)\b/gi, " ")
+    .replace(new RegExp(MONEY_RE.source, "gi"), " ")
     .replace(/\b(?:[Ff]or|[Pp]ara)\s+(?:[A-ZÁÉÍÓÚÑ][\p{L}'-]+)(?:\s+[A-ZÁÉÍÓÚÑ][\p{L}'-]+){0,2}/gu, " ");
   s = s.replace(/\s+/g, " ").trim();
   // Drop connecting words left at the start or end ("at", "de", "a", "por").
@@ -60,11 +60,50 @@ function cleanDescription(clause: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Splits a note into clauses at commas, periods and semicolons, and at "and"/"y" before a price. */
+/**
+ * A speech transcript may have no punctuation. Separate each explicit price
+ * rather than silently discarding every amount after the first. Support both
+ * description-before-price and price-before-description (e.g. "$40 disposal").
+ */
+function splitPrices(clause: string): string[] {
+  const parts: string[] = [];
+  let rest = clause.trim();
+  while (rest) {
+    const prices = rest.matchAll(new RegExp(MONEY_RE.source, "gi"));
+    const first = prices.next().value;
+    const second = prices.next().value;
+    if (!first || !second) {
+      parts.push(rest);
+      break;
+    }
+    const priceEnd = first.index + first[0].length;
+    const rateSuffix = rest.slice(priceEnd).match(RATE_SUFFIX_RE);
+    let end = priceEnd + (rateSuffix?.[0].length ?? 0);
+    // A rate can precede the duration: "$85/hr for 2 hours".
+    if (rateSuffix && findHours(rest.slice(0, end)) === null) {
+      const after = rest.slice(end, second.index);
+      const duration = after.match(HOURS_RE);
+      if (duration && /^(?:\s*(?:for|por))?\s*$/i.test(after.slice(0, duration.index))) {
+        end += (duration.index ?? 0) + duration[0].length;
+      } else if (first.index === 0) end = second.index;
+    } else if (first.index === 0 && !rateSuffix) {
+      // A leading price belongs to the description that follows it.
+      const between = rest.slice(priceEnd, second.index);
+      const summary = between.match(new RegExp(`\\b${SUMMARY}\\s*$`, "i"));
+      end = summary ? priceEnd + (summary.index ?? 0) : second.index;
+    }
+    parts.push(rest.slice(0, end).trim());
+    rest = rest.slice(end).trim();
+  }
+  return parts;
+}
+
+/** Split explicit separators without breaking a spoken fractional hour or thousands separator. */
 function clauses(note: string): string[] {
   return note
-    .split(/[,;\n]+|\.(?=\s|$)/)
-    .flatMap((p) => p.split(/\s+(?:and|y)\s+(?=[^]*\$|[^]*\d+\s*(?:dollars|dólares|bucks))/i))
+    .split(/(?<!\d),|,(?!\d{3}(?:\D|$))|[;\n]+|\.(?=\s|$)/)
+    .flatMap((p) => p.split(/\s+(?:and(?!\s+(?:a\s+)?half\b)|y(?!\s+media\b))\s+(?=[^]*\$|[^]*\d+\s*(?:dollars|dólares|dolares|bucks))/i))
+    .flatMap(splitPrices)
     .map((c) => c.trim())
     .filter(Boolean);
 }
@@ -87,6 +126,9 @@ export function parseOffline(note: string, lang: OfflineLang, defaultHourlyRateC
     const cents = findMoneyCents(c);
     if (cents !== null) {
       const desc = cleanDescription(c) || (lang === "es" ? "Cargo" : "Item");
+      // Explicit invoice summaries are not additional charges. The editor
+      // computes the total from the individual items instead.
+      if (new RegExp(`^${SUMMARY}$`, "i").test(desc)) return;
       items.push({ description: desc.slice(0, 500), quantity: 1, rate_cents: cents });
       return;
     }
